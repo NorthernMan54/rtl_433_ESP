@@ -35,11 +35,14 @@
 #  elif defined(RTL_VERBOSE) || defined(RTL_DEBUG)
 #    define rtl_433_Decoder_Stack 30000
 #  else
-#    if OOK_MODULATION
-#      define rtl_433_Decoder_Stack 11500
-#    else
-#      define rtl_433_Decoder_Stack 20000
+// Sized at task creation from the modulation selected at runtime
+#    ifndef rtl_433_Decoder_Stack_OOK
+#      define rtl_433_Decoder_Stack_OOK 11500
 #    endif
+#    ifndef rtl_433_Decoder_Stack_FSK
+#      define rtl_433_Decoder_Stack_FSK 20000
+#    endif
+#    define rtl_433_Decoder_Stack (rtl_433_ESP::ookModulation ? rtl_433_Decoder_Stack_OOK : rtl_433_Decoder_Stack_FSK)
 #  endif
 #endif
 
