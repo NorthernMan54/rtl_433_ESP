@@ -328,7 +328,7 @@ bool rtl_433_ESP::begin(byte inputPin, float receiveFrequency) {
   resetReceiver();
 #ifdef ONBOARD_LED
   pinMode(ONBOARD_LED, OUTPUT);
-  digitalWrite(ONBOARD_LED, LOW);
+  digitalWrite(ONBOARD_LED, !ONBOARD_LED_ON);
 #endif
 
   if (ookModulation) {
@@ -1241,7 +1241,7 @@ void rtl_433_ESP::rtl_433_ReceiverTask(void* pvParameters) {
           receiveMode = true;
           signalStart = micros();
 #ifdef ONBOARD_LED
-          digitalWrite(ONBOARD_LED, HIGH);
+          digitalWrite(ONBOARD_LED, ONBOARD_LED_ON);
 #endif
           signalRssi = currentRssi;
 
@@ -1336,7 +1336,7 @@ void rtl_433_ESP::rtl_433_ReceiverTask(void* pvParameters) {
         if (receiveMode) // Complete reception of a signal
         {
 #ifdef ONBOARD_LED
-          digitalWrite(ONBOARD_LED, LOW);
+          digitalWrite(ONBOARD_LED, !ONBOARD_LED_ON);
 #endif
           receiveMode = false;
           totalSignals++;

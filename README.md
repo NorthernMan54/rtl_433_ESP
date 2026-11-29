@@ -691,6 +691,7 @@ build_flags =
 
 ```plaintext
 ONBOARD_LED           ; GPIO pin to toggle during signal reception ( Typically onboard LED )
+ONBOARD_LED_ON        ; Level that turns the LED on, default HIGH. Use LOW for active-low LEDs ( e.g. ESP32-C3 SuperMini: -DONBOARD_LED=8 -DONBOARD_LED_ON=LOW )
 ```
 
 ### SX1276 Module Options

@@ -50,6 +50,12 @@
 // #define ONBOARD_LED -1
 #endif
 
+#ifdef ONBOARD_LED
+#  ifndef ONBOARD_LED_ON
+#    define ONBOARD_LED_ON HIGH // Level that turns the LED on; define as LOW for an active-low LED
+#  endif
+#endif
+
 #ifndef MINRSSI
 #  define MINRSSI -82 // DB above noise level
 #endif
