@@ -51,7 +51,9 @@ echo "Contrib decoders updated"
 
 # newkaku.c nexa.c proove.c cavius.c current_cost.c ge_coloreffects.c insteon.c m_bus.c oil_standard.c oil_watchman.c tpms_abarth124.c tpms_citroen.c tpms_elantra2012.c tpms_ford.c tpms_jansite.c tpms_jansite_solar.c tpms_pmv107j.c tpms_renault.c tpms_toyota.c
 
-for problematic in blueline.c secplus_v2.c; do
+# flex.c is the -X template decoder (no modulation); LoRa decoders need lorawan.h and
+# LORA modulation, which the CC1101/SX127x OOK/FSK receivers do not provide.
+for problematic in blueline.c secplus_v2.c flex.c lorawan.c cotech_36_9231.c elsys_ers.c; do
     rm -f "$STAGING_DIR/$problematic"
 done
 
