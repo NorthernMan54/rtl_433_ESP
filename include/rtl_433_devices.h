@@ -45,10 +45,12 @@
     DECL(baldr_hcs528arf)                 \
     DECL(baldr_rain)                      \
     DECL(baldr_therm)                     \
+    DECL(baylan_um1)                      \
     DECL(blyss)                           \
     DECL(bm5)                             \
     DECL(brennenstuhl_rcs_2044)           \
     DECL(bresser_3ch)                     \
+    DECL(bresser_3ch_v0)                  \
     DECL(bresser_5in1)                    \
     DECL(bresser_6in1)                    \
     DECL(bresser_7in1)                    \
@@ -64,6 +66,7 @@
     DECL(cavius_door)                     \
     DECL(ced7000)                         \
     DECL(celsia_czc1)                     \
+    DECL(chamberlain_code)                \
     DECL(chamberlain_cwpirc)              \
     DECL(chrysler_car_remote)             \
     DECL(chuango)                         \
@@ -115,6 +118,7 @@
     DECL(esperanza_ews)                   \
     DECL(esun_en2053)                     \
     DECL(eurochron)                       \
+    DECL(feron)                           \
     DECL(fineoffset_WH2)                  \
     DECL(fineoffset_wh5rb)                \
     DECL(fineoffset_WH25)                 \
@@ -137,10 +141,12 @@
     DECL(florabest)                       \
     DECL(flowis)                          \
     DECL(fordremote)                      \
+    DECL(forever_young_rth11)             \
     DECL(fs20)                            \
     DECL(fsl_scoreboard)                  \
     DECL(ft004b)                          \
     DECL(funkbus_remote)                  \
+    DECL(gangqi)                          \
     DECL(gasmate_ba1008)                  \
     DECL(ge_coloreffects)                 \
     DECL(geevon_tx16)                     \
@@ -174,6 +180,7 @@
     DECL(hcs362_pwm)                      \
     DECL(hcs362_mc)                       \
     DECL(hideki_ts04)                     \
+    DECL(hollarm)                         \
     DECL(holman_ws5029pcm)                \
     DECL(holman_ws5029pwm)                \
     DECL(holman_ws5029pwm_ook)            \
@@ -185,6 +192,7 @@
     DECL(honeywell_wdb_fsk)               \
     DECL(ht680)                           \
     DECL(ibis_beacon)                     \
+    DECL(ido)                             \
     DECL(ikea_sparsnas)                   \
     DECL(infactory)                       \
     DECL(inkbird_ith20r)                  \
@@ -196,6 +204,7 @@
     DECL(kedsum)                          \
     DECL(kerui)                           \
     DECL(kidde_smoke)                     \
+    DECL(kinggates_stylo4k)               \
     DECL(klimalogg)                       \
     DECL(lacrossetx)                      \
     DECL(lacrosse_breezepro)              \
@@ -220,6 +229,7 @@
     DECL(m_bus_mode_r)                    \
     DECL(m_bus_mode_f)                    \
     DECL(radian)                          \
+    DECL(malibu_surfband)                 \
     DECL(markisol)                        \
     DECL(marlec_solar)                    \
     DECL(martec_mplcd)                    \
@@ -234,6 +244,7 @@
     DECL(missil_ml0757)                   \
     DECL(mueller_hotrod)                  \
     DECL(neptune_r900)                    \
+    DECL(neptune_r900bcd)                 \
     DECL(netatmo_thw)                     \
     DECL(new_template)                    \
     DECL(newkaku)                         \
@@ -248,6 +259,7 @@
     DECL(oil_standard_ask)                \
     DECL(oil_watchman)                    \
     DECL(oil_watchman_advanced)           \
+    DECL(olympia_9571)                    \
     DECL(omni)                            \
     DECL(opel_mokka)                      \
     DECL(opus_xt300)                      \
@@ -256,8 +268,10 @@
     DECL(oregon_scientific_v1)            \
     DECL(oregon_scientific_wmr500)        \
     DECL(oria_wa150km)                    \
+    DECL(paradox_magellan)                \
     DECL(philips_aj3650)                  \
     DECL(philips_aj7010)                  \
+    DECL(power_smart)                     \
     DECL(proflame2)                       \
     DECL(prologue)                        \
     DECL(proove)                          \
@@ -387,8 +401,8 @@
     DECL(x10_sec)                         \
     DECL(yale_hsa)                        \
     /* Add new decoders here. */
-#  define NUMOF_OOK_DEVICES 223
-#  define NUMOF_FSK_DEVICES 153
+#  define NUMOF_OOK_DEVICES 233
+#  define NUMOF_FSK_DEVICES 157
 /* Add new decoders here. */
 #else
 /**
