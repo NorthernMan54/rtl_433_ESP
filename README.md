@@ -615,6 +615,18 @@ DISABLERSSITHRESHOLD  ; Disable automatic setting of RSSI_THRESHOLD ( legacy beh
 OOK_MODULATION        ; Enable OOK Device Decoders, setting to false enables FSK Device Decoders 
 ```
 
+`OOK_MODULATION` only sets the default. Both decoder sets are linked into every
+build, so one binary can serve either modulation: set
+`rtl_433_ESP::ookModulation` (`true` = OOK, `false` = FSK) before the first call
+to `initReceiver()`. The decoder table, the decoder task stack and the pulse
+limits are sized from it once, so changing it afterwards needs a restart. The
+two modulations still cannot be received at the same time.
+
+The per-modulation limits are `MINIMUM_PULSE_LENGTH_OOK` (50),
+`MINIMUM_SIGNAL_LENGTH_OOK` (40000), `MINIMUM_PULSE_LENGTH_FSK` (30) and
+`MINIMUM_SIGNAL_LENGTH_FSK` (500). `MINIMUM_PULSE_LENGTH` and
+`MINIMUM_SIGNAL_LENGTH` are still honoured and apply to both modulations.
+
 `DISABLERSSITHRESHOLD` does not disable the RSSI gate. It fixes the gate at
 `MINRSSI` (default `-82` dBm). If the receiver reports RSSI values below that
 level, no signal will pass the gate and the library may appear silent. Override
