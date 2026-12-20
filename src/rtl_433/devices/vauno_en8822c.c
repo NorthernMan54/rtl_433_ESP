@@ -17,6 +17,7 @@ Largely the same as Esperanza EWS, s3318p.
 List of known supported devices:
 - Vauno EN8822C-1
 - FUZHOU ESUN ELECTRONIC outdoor T21 sensor
+- Auriol AFT 77 A1
 
 Frame structure (42 bits):
 
@@ -71,6 +72,12 @@ static int vauno_en8822c_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     int temp_raw = (int16_t)(((b[1] & 0x0f) << 12) | ((b[2] & 0xff) << 4));
     float temp_c  = (temp_raw >> 4) * 0.1f;
     int humidity  = (b[3] >> 1);
+
+    // Sensor family (EN8822C-1 / Esun T21 / Auriol AFT 77 A1) is rated
+    // -40 C to +70 C at the widest, and 7-bit humidity cannot exceed 100%.
+    if (temp_c < -40.0f || temp_c > 70.0f || humidity > 100) {
+        return DECODE_FAIL_SANITY;
+    }
 
     /* clang-format off */
     data_t *data = data_make(

@@ -10,6 +10,8 @@
  */
 
 /**
+Decoder for Visonic Powercode devices. Tested with an MCT-302.
+
 The device uses OOK PWM encoding, short pulse 400us long pulse 800us, and repeats 6 times
 You can use a flex decoder -X 'n=visonic_powercode,m=OOK_PWM,s=400,l=800,r=5000,g=900,t=160,y=0'
 
@@ -51,11 +53,11 @@ static int visonic_powercode_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     uint8_t msg[32];
     uint8_t lrc;
 
-    // 37 bits expected, 6 packet repetitions, accept 4
-    int row = bitbuffer_find_repeated_row(bitbuffer, 4, 37);
+    // 37 bits expected, 6 packet repetitions, accept 2
+    int row = bitbuffer_find_repeated_row(bitbuffer, 2, 37);
 
     // exit if anything other than one row returned (-1 if failed)
-    if (row != 0)
+    if (row == -1)
         return DECODE_ABORT_LENGTH;
 
     // exit if incorrect number of bits in row or none

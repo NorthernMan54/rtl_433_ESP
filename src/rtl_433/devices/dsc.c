@@ -9,6 +9,7 @@
     the Free Software Foundation; either version 2 of the License, or
     (at your option) any later version.
 */
+
 /**
 DSC - Digital Security Controls 433 Mhz Wireless Security Contacts
 doors, windows, smoke, CO2, water.
@@ -265,8 +266,8 @@ static char const *const output_fields[] = {
 r_device const dsc_security = {
         .name        = "DSC Security Contact",
         .modulation  = OOK_PULSE_RZ,
-        .short_width = 250,  // Pulse length, 250 µs
-        .long_width  = 500,  // Bit period, 500 µs
+        .short_width = 250,  // Pulse length, 250 us
+        .long_width  = 500,  // Bit period, 500 us
         .reset_limit = 5000, // Max gap,
         .decode_fn   = &dsc_callback,
         .fields      = output_fields,
@@ -276,8 +277,8 @@ r_device const dsc_security_ws4945 = {
         // Used for EV-DW4927, WS4975 and WS4945.
         .name        = "DSC Security Contact (WS4945)",
         .modulation  = OOK_PULSE_RZ,
-        .short_width = 536,  // Pulse length, 536 µs
-        .long_width  = 1072, // Bit period, 1072 µs
+        .short_width = 536,  // Pulse length, 536 us
+        .long_width  = 1072, // Bit period, 1072 us
         .reset_limit = 9000, // Max gap, based on 8 zero bits between sync bit
         .decode_fn   = &dsc_callback,
         .fields      = output_fields,
