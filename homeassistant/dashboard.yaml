@@ -1,0 +1,1124 @@
+type: sections
+title: VEVOR 7-in-1 Weather Station
+path: vevor
+icon: mdi:weather-partly-cloudy
+max_columns: 3
+top_margin: false
+header:
+  layout: responsive
+  badges_position: bottom
+  badges_wrap: wrap
+badges: []
+cards: []
+layout: {}
+sections:
+  - type: grid
+    layout: responsive
+    column_span: 3
+    cards:
+      - type: custom:layout-card
+        layout_type: custom:grid-layout
+        layout:
+          grid-template-columns: repeat(9, 1fr)
+          grid-gap: 10px
+          margin: 0
+          mediaquery:
+            '(max-width: 900px)':
+              grid-template-columns: repeat(3, 1fr)
+        cards:
+          - type: custom:mushroom-template-card
+            entity: sensor.vevor_temperature_filtered
+            name: Temperature
+            primary: Temperature
+            secondary: >
+              {% set s = states('sensor.vevor_temperature_filtered') %} {% if s
+              in ['unknown','unavailable',''] %}
+                unavailable
+              {% else %}
+                {% set t = s|float %}
+                {{ '%.1f'|format(t) }} °C •
+                {% if t < 0 %} Freezing
+                {% elif t < 10 %} Cold
+                {% elif t < 20 %} OK
+                {% elif t < 30 %} Warm
+                {% elif t < 35 %} Very warm
+                {% else %} Heat
+                {% endif %}
+              {% endif %}
+            layout: vertical
+            fill_container: true
+            tap_action:
+              action: more-info
+            icon: >
+              {% set s = states('sensor.vevor_temperature_filtered') %} {% if s
+              in ['unknown','unavailable',''] %}
+                mdi:thermometer-off
+              {% else %}
+                {% set t = s|float %}
+                {% if t < 0 %} mdi:snowflake
+                {% elif t < 10 %} mdi:thermometer-low
+                {% elif t < 20 %} mdi:thermometer
+                {% elif t < 30 %} mdi:thermometer-high
+                {% else %} mdi:fire
+                {% endif %}
+              {% endif %}
+            icon_color: >
+              {% set s = states('sensor.vevor_temperature_filtered') %} {% if s
+              in ['unknown','unavailable',''] %}
+                disabled
+              {% else %}
+                {% set t = s|float %}
+                {% if t < 0 %} indigo
+                {% elif t < 10 %} blue
+                {% elif t < 20 %} green
+                {% elif t < 30 %} orange
+                {% else %} red
+                {% endif %}
+              {% endif %}
+            card_mod:
+              style: >
+                {% set v = states('sensor.vevor_temperature_filtered') |
+                float(none) %}
+
+                {% set c = '#808080' if v is none else '#818cf8' if v < 0 else
+                '#38bdf8' if v < 10 else '#22c55e' if v < 20 else '#fb923c' if v
+                < 30 else '#ef4444' %}
+
+                {% set s = states('sensor.vevor_temperature_filtered') %}
+
+                {% if s not in ['unknown','unavailable',''] %}
+                  {% set t = s|float %}
+                  {% if t >= 35 or t <= -3 %}
+                  @keyframes temp-pulse {
+                    0% { transform: scale(1); opacity: 1; }
+                    50% { transform: scale(1.18); opacity: .6; }
+                    100% { transform: scale(1); opacity: 1; }
+                  }
+                  ha-state-icon { animation: temp-pulse 1.3s ease-in-out infinite; }
+                  {% endif %}
+                {% endif %}
+
+
+                ha-card {
+                  border-radius: 16px;
+                  border: 1px solid {{ c }}45;
+                  border-left: 3px solid {{ c }};
+                  background: linear-gradient(145deg, {{ c }}26, transparent 85%), var(--ha-card-background, var(--card-background-color)) !important;
+                  --card-primary-font-weight: 600;
+                  --card-secondary-font-size: 13px;
+                }
+          - type: custom:mushroom-template-card
+            entity: sensor.vevor_humidity_filtered
+            name: Humidity
+            primary: Humidity
+            secondary: >
+              {% set s = states('sensor.vevor_humidity_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                unavailable
+              {% else %}
+                {% set h = s|float %}
+                {{ h|round(0) }} % •
+                {% if h < 30 %} Dry
+                {% elif h < 60 %} Comfortable
+                {% elif h < 80 %} Humid
+                {% else %} Very humid
+                {% endif %}
+              {% endif %}
+            layout: vertical
+            fill_container: true
+            tap_action:
+              action: more-info
+            icon: >
+              {% set s = states('sensor.vevor_humidity_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                mdi:water-off
+              {% else %}
+                {% set h = s|float %}
+                {% if h < 30 %} mdi:cactus
+                {% elif h < 60 %} mdi:water-percent
+                {% elif h < 80 %} mdi:weather-fog
+                {% else %} mdi:water-alert
+                {% endif %}
+              {% endif %}
+            icon_color: >
+              {% set s = states('sensor.vevor_humidity_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                disabled
+              {% else %}
+                {% set h = s|float %}
+                {% if h < 30 %} orange
+                {% elif h < 60 %} green
+                {% elif h < 80 %} blue
+                {% else %} red
+                {% endif %}
+              {% endif %}
+            card_mod:
+              style: >
+                {% set v = states('sensor.vevor_humidity_filtered') |
+                float(none) %}
+
+                {% set c = '#808080' if v is none else '#fb923c' if v < 30 else
+                '#22c55e' if v < 60 else '#38bdf8' if v < 80 else '#ef4444' %}
+
+                {% set s = states('sensor.vevor_humidity_filtered') %}
+
+                {% if s not in ['unknown','unavailable',''] %}
+                  {% set h = s|float %}
+                  {% if h >= 85 or h <= 25 %}
+                  @keyframes hum-pulse {
+                    0% { transform: scale(1); opacity: 1; }
+                    50% { transform: scale(1.18); opacity: .6; }
+                    100% { transform: scale(1); opacity: 1; }
+                  }
+                  ha-state-icon { animation: hum-pulse 1.3s ease-in-out infinite; }
+                  {% endif %}
+                {% endif %}
+
+
+                ha-card {
+                  border-radius: 16px;
+                  border: 1px solid {{ c }}45;
+                  border-left: 3px solid {{ c }};
+                  background: linear-gradient(145deg, {{ c }}26, transparent 85%), var(--ha-card-background, var(--card-background-color)) !important;
+                  --card-primary-font-weight: 600;
+                  --card-secondary-font-size: 13px;
+                }
+          - type: custom:mushroom-template-card
+            entity: sensor.vevor_wind_avg_filtered
+            name: Wind
+            primary: Wind
+            secondary: >
+              {% set s = states('sensor.vevor_wind_avg_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                unavailable
+              {% else %}
+                {% set w = s|float %}
+                {{ w|round(1) }} km/h •
+                {% if w < 5 %} Light
+                {% elif w < 15 %} Moderate
+                {% elif w < 30 %} Strong
+                {% else %} Dangerous
+                {% endif %}
+              {% endif %}
+            layout: vertical
+            fill_container: true
+            tap_action:
+              action: more-info
+            icon: >
+              {% set s = states('sensor.vevor_wind_avg_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                mdi:weather-windy
+              {% else %}
+                {% set w = s|float %}
+                {% if w < 5 %} mdi:weather-windy
+                {% elif w < 15 %} mdi:weather-windy-variant
+                {% elif w < 30 %} mdi:weather-tornado
+                {% else %} mdi:alert
+                {% endif %}
+              {% endif %}
+            icon_color: >
+              {% set s = states('sensor.vevor_wind_avg_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                disabled
+              {% else %}
+                {% set w = s|float %}
+                {% if w < 5 %} green
+                {% elif w < 15 %} blue
+                {% elif w < 30 %} orange
+                {% else %} red
+                {% endif %}
+              {% endif %}
+            card_mod:
+              style: >
+                {% set v = states('sensor.vevor_wind_avg_filtered') |
+                float(none) %}
+
+                {% set c = '#808080' if v is none else '#64748b' if v < 1 else
+                '#3755ff' if v < 6 else '#22b8ff' if v < 12 else '#22d3ee' if v
+                < 20 else '#2dd4bf' if v < 29 else '#22c55e' if v < 39 else
+                '#65e52e' if v < 50 else '#a3e635' if v < 62 else '#e4ed35' if v
+                < 75 else '#facc15' if v < 89 else '#fb923c' if v < 103 else
+                '#f97316' if v < 118 else '#ef4444' %}
+
+                {% set s = states('sensor.vevor_wind_avg_filtered') %}
+
+                {% if s not in ['unknown','unavailable',''] %}
+                  {% set w = s|float %}
+                  {% if w >= 8 %}
+                  @keyframes wind-spin {
+                    from { transform: rotate(0deg); }
+                    to { transform: rotate(360deg); }
+                  }
+                  ha-state-icon { animation: wind-spin 1.3s linear infinite; }
+                  {% endif %}
+                {% endif %}
+
+
+                ha-card {
+                  border-radius: 16px;
+                  border: 1px solid {{ c }}45;
+                  border-left: 3px solid {{ c }};
+                  background: linear-gradient(145deg, {{ c }}26, transparent 85%), var(--ha-card-background, var(--card-background-color)) !important;
+                  --card-primary-font-weight: 600;
+                  --card-secondary-font-size: 13px;
+                }
+          - type: custom:mushroom-template-card
+            entity: sensor.vevor_wind_gust_filtered
+            name: Gusts
+            primary: Gusts
+            secondary: >
+              {% set s = states('sensor.vevor_wind_gust_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                unavailable
+              {% else %}
+                {% set g = s|float %}
+                {{ g|round(1) }} km/h •
+                {% if g < 10 %} OK
+                {% elif g < 25 %} Caution
+                {% else %} ALERT
+                {% endif %}
+              {% endif %}
+            layout: vertical
+            fill_container: true
+            tap_action:
+              action: more-info
+            icon: >
+              {% set s = states('sensor.vevor_wind_gust_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                mdi:weather-windy
+              {% else %}
+                {% set g = s|float %}
+                {% if g < 10 %} mdi:weather-windy
+                {% elif g < 25 %} mdi:weather-tornado
+                {% else %} mdi:alert-decagram
+                {% endif %}
+              {% endif %}
+            icon_color: >
+              {% set s = states('sensor.vevor_wind_gust_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                disabled
+              {% else %}
+                {% set g = s|float %}
+                {% if g < 10 %} green
+                {% elif g < 25 %} orange
+                {% else %} red
+                {% endif %}
+              {% endif %}
+            card_mod:
+              style: >
+                {% set v = states('sensor.vevor_wind_gust_filtered') |
+                float(none) %}
+
+                {% set c = '#808080' if v is none else '#64748b' if v < 1 else
+                '#3755ff' if v < 6 else '#22b8ff' if v < 12 else '#22d3ee' if v
+                < 20 else '#2dd4bf' if v < 29 else '#22c55e' if v < 39 else
+                '#65e52e' if v < 50 else '#a3e635' if v < 62 else '#e4ed35' if v
+                < 75 else '#facc15' if v < 89 else '#fb923c' if v < 103 else
+                '#f97316' if v < 118 else '#ef4444' %}
+
+                {% set s = states('sensor.vevor_wind_gust_filtered') %}
+
+                {% if s not in ['unknown','unavailable',''] %}
+                  {% set g = s|float %}
+                  {% if g >= 25 %}
+                  @keyframes gust-pulse {
+                    0% { transform: scale(1); opacity: 1; }
+                    50% { transform: scale(1.2); opacity: .55; }
+                    100% { transform: scale(1); opacity: 1; }
+                  }
+                  ha-state-icon { animation: gust-pulse 1.3s ease-in-out infinite; }
+                  {% endif %}
+                {% endif %}
+
+
+                ha-card {
+                  border-radius: 16px;
+                  border: 1px solid {{ c }}45;
+                  border-left: 3px solid {{ c }};
+                  background: linear-gradient(145deg, {{ c }}26, transparent 85%), var(--ha-card-background, var(--card-background-color)) !important;
+                  --card-primary-font-weight: 600;
+                  --card-secondary-font-size: 13px;
+                }
+          - type: custom:mushroom-template-card
+            entity: sensor.vevor_wind_direction_filtered
+            name: Wind direction
+            primary: Wind direction
+            secondary: >
+              {% set s = states('sensor.vevor_wind_direction_filtered') %} {% if
+              s in ['unknown','unavailable',''] %}
+                unavailable
+              {% else %}
+                {% set d = s|float %}
+                {{ d|round(0) }}° •
+                {% set dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'] %}
+                {{ dirs[((d/22.5)|round(0)) % 16] }}
+              {% endif %}
+            layout: vertical
+            fill_container: true
+            tap_action:
+              action: more-info
+            icon: >
+              {% set sd = states('sensor.vevor_wind_direction_filtered') %} {%
+              if sd in ['unknown','unavailable',''] %}
+                mdi:compass-off
+              {% else %}
+                mdi:compass
+              {% endif %}
+            icon_color: >
+              {% set sd = states('sensor.vevor_wind_direction_filtered') %} {%
+              if sd in ['unknown','unavailable',''] %}
+                disabled
+              {% else %}
+                {% set sg = states('sensor.vevor_wind_gust_filtered') %}
+                {% if sg in ['unknown','unavailable',''] %}
+                  blue
+                {% else %}
+                  {% set g = sg|float %}
+                 {% if g < 10 %} green
+                 {% elif g < 25 %} orange
+                 {% else %} red
+                  {% endif %}
+                {% endif %}
+              {% endif %}
+            card_mod:
+              style: >
+                {% set v = states('sensor.vevor_wind_gust_filtered') |
+                float(none) %}
+
+                {% set c = '#808080' if v is none else '#64748b' if v < 1 else
+                '#3755ff' if v < 6 else '#22b8ff' if v < 12 else '#22d3ee' if v
+                < 20 else '#2dd4bf' if v < 29 else '#22c55e' if v < 39 else
+                '#65e52e' if v < 50 else '#a3e635' if v < 62 else '#e4ed35' if v
+                < 75 else '#facc15' if v < 89 else '#fb923c' if v < 103 else
+                '#f97316' if v < 118 else '#ef4444' %}
+
+                {% set sd = states('sensor.vevor_wind_direction_filtered') %}
+
+                ha-state-icon {
+                  {% if sd in ['unknown','unavailable',''] %}
+                    transform: none;
+                  {% else %}
+                    transform: rotate({{ (sd|float)|round(0) }}deg);
+                  {% endif %}
+                }
+
+
+                ha-card {
+                  border-radius: 16px;
+                  border: 1px solid {{ c }}45;
+                  border-left: 3px solid {{ c }};
+                  background: linear-gradient(145deg, {{ c }}26, transparent 85%), var(--ha-card-background, var(--card-background-color)) !important;
+                  --card-primary-font-weight: 600;
+                  --card-secondary-font-size: 13px;
+                }
+          - type: custom:mushroom-template-card
+            entity: sensor.vevor_light_filtered
+            name: Light
+            primary: Light
+            secondary: >
+              {% set s = states('sensor.vevor_light_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                unavailable
+              {% else %}
+                {{ s }} lx
+              {% endif %}
+            layout: vertical
+            fill_container: true
+            tap_action:
+              action: more-info
+            icon: >
+              {% set s = states('sensor.vevor_light_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                mdi:lightbulb
+              {% else %}
+                {% set lux = s|float %}
+                {% if lux < 10 %} mdi:weather-night
+                {% elif lux < 300 %} mdi:weather-cloudy
+                {% elif lux < 3000 %} mdi:weather-partly-cloudy
+                {% else %} mdi:white-balance-sunny
+                {% endif %}
+              {% endif %}
+            icon_color: >
+              {% set s = states('sensor.vevor_light_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                gray
+              {% else %}
+                {% set lux = s|float %}
+                {% if lux < 10 %} purple
+                {% elif lux < 100 %} blue
+                {% elif lux < 1000 %} green
+                {% elif lux < 10000 %} yellow
+                {% elif lux < 50000 %} orange
+                {% else %} red
+                {% endif %}
+              {% endif %}
+            card_mod:
+              style: >
+                {% set v = states('sensor.vevor_light_filtered') | float(none)
+                %}
+
+                {% set c = '#808080' if v is none else '#a78bfa' if v < 10 else
+                '#60a5fa' if v < 100 else '#22c55e' if v < 1000 else '#facc15'
+                if v < 10000 else '#fb923c' if v < 50000 else '#ef4444' %}
+
+
+                ha-card {
+                  border-radius: 16px;
+                  border: 1px solid {{ c }}45;
+                  border-left: 3px solid {{ c }};
+                  background: linear-gradient(145deg, {{ c }}26, transparent 85%), var(--ha-card-background, var(--card-background-color)) !important;
+                  --card-primary-font-weight: 600;
+                  --card-secondary-font-size: 13px;
+                }
+          - type: custom:mushroom-template-card
+            entity: sensor.vevor_uv_index_filtered
+            name: UV
+            primary: UV
+            secondary: >
+              {% set slux = states('sensor.vevor_light_filtered') %} {% set suv 
+              = states('sensor.vevor_uv_index_filtered') %} {% if suv in
+              ['unknown','unavailable',''] %}
+                unavailable
+              {% else %}
+                {% set lux = 0 if slux in ['unknown','unavailable',''] else (slux|float) %}
+                {% set uv  = suv|float %}
+                {% if lux < 10 %}
+                  Night • UV ~ 0
+                {% else %}
+                  {{ uv }}
+                  {% if uv < 3 %} • Low risk
+                  {% elif uv < 6 %} • Moderate risk
+                  {% elif uv < 8 %} • High risk
+                  {% elif uv < 11 %} • Very high risk
+                  {% else %} • Extreme risk
+                  {% endif %}
+                {% endif %}
+              {% endif %}
+            layout: vertical
+            fill_container: true
+            tap_action:
+              action: more-info
+            icon: >
+              {% set slux = states('sensor.vevor_light_filtered') %} {% set suv 
+              = states('sensor.vevor_uv_index_filtered') %} {% if suv in
+              ['unknown','unavailable',''] %}
+                mdi:sun-wireless
+              {% else %}
+                {% set lux = 0 if slux in ['unknown','unavailable',''] else (slux|float) %}
+                {% set uv  = suv|float %}
+                {% if lux < 10 %} mdi:weather-night
+                {% elif uv < 3 %} mdi:weather-sunny
+                {% elif uv < 8 %} mdi:weather-sunny-alert
+                {% else %} mdi:alert-decagram
+                {% endif %}
+              {% endif %}
+            icon_color: >
+              {% set slux = states('sensor.vevor_light_filtered') %} {% set suv 
+              = states('sensor.vevor_uv_index_filtered') %} {% if suv in
+              ['unknown','unavailable',''] %}
+                disabled
+              {% else %}
+                {% set lux = 0 if slux in ['unknown','unavailable',''] else (slux|float) %}
+                {% set uv  = suv|float %}
+                {% if lux < 10 %} purple
+                {% elif uv < 3 %} green
+                {% elif uv < 6 %} yellow
+                {% elif uv < 8 %} orange
+                {% elif uv < 11 %} red
+                {% else %} purple
+                {% endif %}
+              {% endif %}
+            card_mod:
+              style: >
+                {% set v = states('sensor.vevor_uv_index_filtered') |
+                float(none) %}
+
+                {% set c = '#808080' if v is none else '#22c55e' if v < 3 else
+                '#facc15' if v < 6 else '#fb923c' if v < 8 else '#ef4444' if v <
+                11 else '#a78bfa' %}
+
+                {% if is_state('sun.sun', 'below_horizon') and v is not none
+                %}{% set c = '#a78bfa' %}{% endif %}
+
+                {% set slux = states('sensor.vevor_light_filtered') %}
+
+                {% set suv  = states('sensor.vevor_uv_index_filtered') %}
+
+                {% if suv not in ['unknown','unavailable',''] %}
+                  {% set lux = 0 if slux in ['unknown','unavailable',''] else (slux|float) %}
+                  {% set uv  = suv|float %}
+                  {% if lux >= 10 and uv >= 8 %}
+                  @keyframes uv-pulse {
+                    0%   { transform: scale(1);   opacity: 1; }
+                    50%  { transform: scale(1.18); opacity: .55; }
+                    100% { transform: scale(1);   opacity: 1; }
+                  }
+                  ha-state-icon { animation: uv-pulse 1.3s ease-in-out infinite; }
+                  {% endif %}
+                {% endif %}
+
+
+                ha-card {
+                  border-radius: 16px;
+                  border: 1px solid {{ c }}45;
+                  border-left: 3px solid {{ c }};
+                  background: linear-gradient(145deg, {{ c }}26, transparent 85%), var(--ha-card-background, var(--card-background-color)) !important;
+                  --card-primary-font-weight: 600;
+                  --card-secondary-font-size: 13px;
+                }
+          - type: custom:mushroom-template-card
+            entity: sensor.vevor_rssi_filtered
+            name: Signal
+            primary: Signal
+            secondary: >
+              {% set s = states('sensor.vevor_rssi_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                unavailable
+              {% else %}
+                {{ s }} dBm
+              {% endif %}
+            icon: >
+              {% set s = states('sensor.vevor_rssi_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                mdi:signal-off
+              {% else %}
+                {% set rssi = s|float %}
+                {% if rssi >= -70 %} mdi:signal-cellular-3
+                {% elif rssi >= -85 %} mdi:signal-cellular-2
+                {% else %} mdi:signal-cellular-1
+                {% endif %}
+              {% endif %}
+            icon_color: >
+              {% set s = states('sensor.vevor_rssi_filtered') %} {% if s in
+              ['unknown','unavailable',''] %}
+                disabled
+              {% else %}
+                {% set rssi = s|float %}
+                {% if rssi >= -60 %} green
+                {% elif rssi >= -70 %} light-green
+                {% elif rssi >= -80 %} orange
+                {% elif rssi >= -90 %} deep-orange
+                {% elif rssi >= -100 %} red
+                {% else %} purple
+                {% endif %}
+              {% endif %}
+            fill_container: true
+            layout: vertical
+            multiline_secondary: false
+            tap_action:
+              action: more-info
+            card_mod:
+              style: >
+                {% set v = states('sensor.vevor_rssi_filtered') | float(none) %}
+
+                {% set c = '#808080' if v is none else '#a78bfa' if v < -100
+                else '#ef4444' if v < -90 else '#f97316' if v < -80 else
+                '#fb923c' if v < -70 else '#84cc16' if v < -60 else '#22c55e' %}
+
+
+                ha-card {
+                  border-radius: 16px;
+                  border: 1px solid {{ c }}45;
+                  border-left: 3px solid {{ c }};
+                  background: linear-gradient(145deg, {{ c }}26, transparent 85%), var(--ha-card-background, var(--card-background-color)) !important;
+                  --card-primary-font-weight: 600;
+                  --card-secondary-font-size: 13px;
+                }
+          - type: custom:mushroom-template-card
+            entity: binary_sensor.vevor_station_mqtt
+            name: MQTT
+            primary: MQTT status
+            layout: vertical
+            secondary: >
+              {% set t = states('sensor.vevor_last_update') %} {% if t in
+              ['unknown','unavailable','none',''] %}
+                —
+              {% else %}
+                {% set s = (as_timestamp(now()) - as_timestamp(t)) | int %}
+                {% set m = (s // 60) %}
+                {% if is_state('binary_sensor.vevor_station_mqtt', 'on') %}Online{% else %}Offline{% endif %}
+                • {{ m }} min
+              {% endif %}
+            icon: |
+              {% if is_state('binary_sensor.vevor_station_mqtt', 'on') %}
+                mdi:cloud-check
+              {% else %}
+                mdi:cloud-off-outline
+              {% endif %}
+            tap_action:
+              action: more-info
+            icon_color: |
+              {% if is_state('binary_sensor.vevor_station_mqtt', 'on') %}
+                green
+              {% else %}
+                red
+              {% endif %}
+            card_mod:
+              style: >
+                {% set c = '#22c55e' if
+                is_state('binary_sensor.vevor_station_mqtt','on') else '#ef4444'
+                if is_state('binary_sensor.vevor_station_mqtt','off') else
+                '#808080' %}
+
+
+                ha-card {
+                  border-radius: 16px;
+                  border: 1px solid {{ c }}45;
+                  border-left: 3px solid {{ c }};
+                  background: linear-gradient(145deg, {{ c }}26, transparent 85%), var(--ha-card-background, var(--card-background-color)) !important;
+                  --card-primary-font-weight: 600;
+                  --card-secondary-font-size: 13px;
+                }
+        grid_options:
+          columns: full
+          rows: auto
+  - type: grid
+    cards:
+      - type: custom:windrose-card
+        title: Wind(48h)
+        data_period:
+          period_back: -48h
+        refresh_interval: 60
+        windspeed_bar_location: bottom
+        wind_direction_entity:
+          entity: sensor.vevor_wind_direction_filtered
+          use_statistics: true
+          direction_compensation: 0
+        colors:
+          rose_current_direction_arrow: '#ffffff'
+        windspeed_entities:
+          - entity: sensor.vevor_wind_gust_filtered
+            name: Gust
+            speed_unit: kph
+            use_statistics: false
+            windspeed_bar_full: true
+            output_speed_unit: kph
+            speed_range_beaufort: true
+            current_speed_arrow: true
+        rose_config:
+          windrose_draw_north_offset: 30
+          center_calm_percentage: true
+          sectors: 16
+        current_direction:
+          show_arrow: true
+          arrow_size: 55
+          arrow_offset: 10
+          center_circle_size: 28
+        compass_direction:
+          auto_rotate: false
+          entity: sensor.vevor_wind_direction_filtered
+        matching_strategy:
+          name: direction-first
+        direction_labels:
+          cardinal_direction_letters: NESW
+          show_cardinal_directions: true
+          show_intercardinal_directions: true
+        card_mod:
+          style: >
+            {% set v = states('sensor.vevor_wind_gust_filtered') | float(none)
+            %}
+
+            {% set c = '#808080' if v is none else '#64748b' if v < 1 else
+            '#3755ff' if v < 6 else '#22b8ff' if v < 12 else '#22d3ee' if v < 20
+            else '#2dd4bf' if v < 29 else '#22c55e' if v < 39 else '#65e52e' if
+            v < 50 else '#a3e635' if v < 62 else '#e4ed35' if v < 75 else
+            '#facc15' if v < 89 else '#fb923c' if v < 103 else '#f97316' if v <
+            118 else '#ef4444' %}
+
+            ha-card {
+              border-radius: 16px;
+              border: 1px solid {{ c }}45;
+              border-left: 3px solid {{ c }};
+              background: linear-gradient(145deg, {{ c }}26, transparent 85%), var(--ha-card-background, var(--card-background-color)) !important;
+              overflow: hidden;
+            }
+
+            ha-card svg {
+              background: radial-gradient(circle at center, {{ c }}18, transparent 70%) !important;
+              border-radius: 16px;
+            }
+
+            .windspeed-bar, .windspeed-bar-container, .legend-container {
+            background: transparent !important; }
+
+            svg g.current-direction path { fill: white !important; stroke: white
+            !important; filter: drop-shadow(0 0 6px {{ c }}); }
+
+            #period-selector div { font-size: 11px !important; padding: 2px 6px
+            !important; }
+    column_span: 1
+  - type: grid
+    cards:
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: Temperature & Humidity (48h)
+          show_states: true
+          colorize_states: true
+        graph_span: 48h
+        now:
+          show: true
+        card_mod:
+          style: >
+            {% set v = states('sensor.vevor_temperature_filtered') | float(none)
+            %}
+
+            {% set c = '#808080' if v is none else '#818cf8' if v < 0 else
+            '#38bdf8' if v < 10 else '#22c55e' if v < 20 else '#fb923c' if v <
+            30 else '#ef4444' %}
+
+            {% set v2 = states('sensor.vevor_humidity_filtered') | float(none)
+            %}
+
+            {% set c2 = '#808080' if v2 is none else '#fb923c' if v2 < 30 else
+            '#22c55e' if v2 < 60 else '#38bdf8' if v2 < 80 else '#ef4444' %}
+
+            ha-card {
+              height: 280px;
+              border-radius: 16px;
+              border: 1px solid {{ c2 }}45;
+              border-left: 3px solid {{ c }};
+              background: linear-gradient(145deg, {{ c }}26, transparent 55%, {{ c2 }}26 100%), var(--ha-card-background, var(--card-background-color)) !important;
+              overflow: hidden;
+            }
+        apex_config:
+          chart:
+            height: 190
+            toolbar:
+              show: false
+            animations:
+              enabled: false
+            foreColor: '#9ca3af'
+          grid:
+            borderColor: '#ffffff14'
+            strokeDashArray: 4
+          dataLabels:
+            enabled: false
+          markers:
+            size: 0
+          tooltip:
+            theme: dark
+            shared: true
+            intersect: false
+          legend:
+            show: false
+          xaxis:
+            labels:
+              datetimeUTC: false
+              style:
+                fontSize: 10px
+            axisBorder:
+              show: false
+            axisTicks:
+              show: false
+          fill:
+            type: gradient
+            opacity: 1
+            gradient:
+              shadeIntensity: 0
+              opacityFrom: 0.3
+              opacityTo: 0.02
+              stops:
+                - 0
+                - 95
+                - 100
+        series:
+          - entity: sensor.vevor_temperature_filtered
+            name: Temp (°C)
+            type: area
+            yaxis_id: left
+            color: '#fb923c'
+            stroke_width: 2
+            curve: straight
+          - entity: sensor.vevor_humidity_filtered
+            name: RH (%)
+            type: area
+            yaxis_id: right
+            color: '#38bdf8'
+            stroke_width: 2
+            curve: straight
+        yaxis:
+          - id: left
+            opposite: false
+            decimals: 1
+            min: auto
+            max: 50
+          - id: right
+            opposite: true
+            decimals: 0
+            min: 0
+            max: 100
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: UV & Light (48h)
+          show_states: true
+          colorize_states: true
+        card_mod:
+          style: >
+            {% set v = states('sensor.vevor_uv_index_filtered') | float(none) %}
+
+            {% set c = '#808080' if v is none else '#22c55e' if v < 3 else
+            '#facc15' if v < 6 else '#fb923c' if v < 8 else '#ef4444' if v < 11
+            else '#a78bfa' %}
+
+            {% if is_state('sun.sun', 'below_horizon') and v is not none %}{%
+            set c = '#a78bfa' %}{% endif %}
+
+            {% set v2 = states('sensor.vevor_light_filtered') | float(none) %}
+
+            {% set c2 = '#808080' if v2 is none else '#a78bfa' if v2 < 10 else
+            '#60a5fa' if v2 < 100 else '#22c55e' if v2 < 1000 else '#facc15' if
+            v2 < 10000 else '#fb923c' if v2 < 50000 else '#ef4444' %}
+
+            ha-card {
+              height: 280px;
+              border-radius: 16px;
+              border: 1px solid {{ c2 }}45;
+              border-left: 3px solid {{ c }};
+              background: linear-gradient(145deg, {{ c }}26, transparent 55%, {{ c2 }}26 100%), var(--ha-card-background, var(--card-background-color)) !important;
+              overflow: hidden;
+            }
+        apex_config:
+          chart:
+            height: 190
+            toolbar:
+              show: false
+            animations:
+              enabled: false
+            foreColor: '#9ca3af'
+          grid:
+            borderColor: '#ffffff14'
+            strokeDashArray: 4
+          dataLabels:
+            enabled: false
+          markers:
+            size: 0
+          tooltip:
+            theme: dark
+            shared: true
+            intersect: false
+          legend:
+            show: false
+          xaxis:
+            labels:
+              datetimeUTC: false
+              style:
+                fontSize: 10px
+            axisBorder:
+              show: false
+            axisTicks:
+              show: false
+          fill:
+            type: gradient
+            opacity: 1
+            gradient:
+              shadeIntensity: 0
+              opacityFrom: 0.3
+              opacityTo: 0.02
+              stops:
+                - 0
+                - 95
+                - 100
+        graph_span: 48h
+        series:
+          - entity: sensor.vevor_uv_index_filtered
+            name: UV Index
+            type: area
+            yaxis_id: left
+            color: '#a78bfa'
+            stroke_width: 2
+            curve: straight
+          - entity: sensor.vevor_light_filtered
+            name: Lux
+            type: area
+            yaxis_id: right
+            color: '#fbbf24'
+            stroke_width: 2
+            curve: straight
+        yaxis:
+          - id: left
+            opposite: false
+            decimals: 1
+            min: 0
+            max: 15
+          - id: right
+            opposite: true
+            decimals: 0
+  - type: grid
+    cards:
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: Rain events (48h)
+          show_states: true
+          colorize_states: true
+        graph_span: 48h
+        card_mod:
+          style: >
+            {% set v = states('sensor.vevor_rain_delta_clean') | float(none) %}
+
+            {% set c = '#808080' if v is none else '#64748b' if v < 0.001 else
+            '#38bdf8' if v < 0.5 else '#2563eb' if v < 1.5 else '#a78bfa' %}
+
+            ha-card {
+              height: 280px;
+              border-radius: 16px;
+              border: 1px solid {{ c }}45;
+              border-left: 3px solid {{ c }};
+              background: linear-gradient(145deg, {{ c }}26, transparent 85%), var(--ha-card-background, var(--card-background-color)) !important;
+              overflow: hidden;
+            }
+        apex_config:
+          chart:
+            height: 190
+            toolbar:
+              show: false
+            animations:
+              enabled: false
+            foreColor: '#9ca3af'
+          grid:
+            borderColor: '#ffffff14'
+            strokeDashArray: 4
+          dataLabels:
+            enabled: false
+          markers:
+            size: 0
+          tooltip:
+            theme: dark
+            shared: true
+            intersect: false
+          legend:
+            show: false
+          xaxis:
+            labels:
+              datetimeUTC: false
+              style:
+                fontSize: 10px
+            axisBorder:
+              show: false
+            axisTicks:
+              show: false
+          fill:
+            type: solid
+            opacity: 0.9
+          plotOptions:
+            bar:
+              borderRadius: 3
+              columnWidth: 65%
+        now:
+          show: false
+        series:
+          - entity: sensor.vevor_rain_delta_clean
+            name: Rain/update
+            type: column
+            transform: 'return x > 3 ? null : x;'
+            color: '#38bdf8'
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: Wind (48h)
+          show_states: true
+          colorize_states: true
+        graph_span: 48h
+        card_mod:
+          style: >
+            {% set v = states('sensor.vevor_wind_gust_filtered') | float(none)
+            %}
+
+            {% set c = '#808080' if v is none else '#64748b' if v < 1 else
+            '#3755ff' if v < 6 else '#22b8ff' if v < 12 else '#22d3ee' if v < 20
+            else '#2dd4bf' if v < 29 else '#22c55e' if v < 39 else '#65e52e' if
+            v < 50 else '#a3e635' if v < 62 else '#e4ed35' if v < 75 else
+            '#facc15' if v < 89 else '#fb923c' if v < 103 else '#f97316' if v <
+            118 else '#ef4444' %}
+
+            {% set v2 = states('sensor.vevor_wind_avg_filtered') | float(none)
+            %}
+
+            {% set c2 = '#808080' if v2 is none else '#64748b' if v2 < 1 else
+            '#3755ff' if v2 < 6 else '#22b8ff' if v2 < 12 else '#22d3ee' if v2 <
+            20 else '#2dd4bf' if v2 < 29 else '#22c55e' if v2 < 39 else
+            '#65e52e' if v2 < 50 else '#a3e635' if v2 < 62 else '#e4ed35' if v2
+            < 75 else '#facc15' if v2 < 89 else '#fb923c' if v2 < 103 else
+            '#f97316' if v2 < 118 else '#ef4444' %}
+
+            ha-card {
+              height: 280px;
+              border-radius: 16px;
+              border: 1px solid {{ c2 }}45;
+              border-left: 3px solid {{ c }};
+              background: linear-gradient(145deg, {{ c }}26, transparent 55%, {{ c2 }}26 100%), var(--ha-card-background, var(--card-background-color)) !important;
+              overflow: hidden;
+            }
+        apex_config:
+          chart:
+            height: 190
+            toolbar:
+              show: false
+            animations:
+              enabled: false
+            foreColor: '#9ca3af'
+          grid:
+            borderColor: '#ffffff14'
+            strokeDashArray: 4
+          dataLabels:
+            enabled: false
+          markers:
+            size: 0
+          tooltip:
+            theme: dark
+            shared: true
+            intersect: false
+          legend:
+            show: false
+          xaxis:
+            labels:
+              datetimeUTC: false
+              style:
+                fontSize: 10px
+            axisBorder:
+              show: false
+            axisTicks:
+              show: false
+          fill:
+            type: gradient
+            opacity: 1
+            gradient:
+              shadeIntensity: 0
+              opacityFrom: 0.3
+              opacityTo: 0.02
+              stops:
+                - 0
+                - 95
+                - 100
+        now:
+          show: true
+        series:
+          - entity: sensor.vevor_wind_avg_filtered
+            name: Average (km/h)
+            type: area
+            yaxis_id: left
+            transform: 'return x > 60 ? null : x;'
+            color: '#22c55e'
+            stroke_width: 2
+            curve: straight
+          - entity: sensor.vevor_wind_gust_filtered
+            name: Gusts (km/h)
+            type: area
+            yaxis_id: right
+            transform: 'return x > 80 ? null : x;'
+            color: '#2dd4bf'
+            stroke_width: 2
+            curve: straight
+        yaxis:
+          - id: left
+            opposite: false
+            decimals: 1
+            min: 0
+            max: 80
+          - id: right
+            opposite: true
+            decimals: 0
+            min: 0
+            max: 80

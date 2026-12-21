@@ -1,0 +1,4 @@
+# Contents of the input_boolean: section.
+vevor_restart_bypass:
+  name: VEVOR restart bypass
+  icon: mdi:restart-alert

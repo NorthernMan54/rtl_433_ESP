@@ -1,0 +1,31 @@
+# Only the two VEVOR restart-bypass automations.
+- id: vevor_enable_restart_bypass
+  alias: Enable Vevor restart bypass
+  description: Temporarily relax outlier confirmation when Home Assistant starts.
+  triggers:
+  - trigger: homeassistant
+    event: start
+  actions:
+  - action: input_boolean.turn_on
+    target:
+      entity_id: input_boolean.vevor_restart_bypass
+  mode: single
+- id: vevor_disable_restart_bypass
+  alias: Disable Vevor restart bypass
+  description: Restore normal outlier confirmation after the first packet from the selected station.
+  triggers:
+  - trigger: state
+    entity_id: sensor.vevor_last_update
+  conditions:
+  - condition: state
+    entity_id: input_boolean.vevor_restart_bypass
+    state: 'on'
+  - condition: template
+    value_template: '{{ trigger.to_state is not none and trigger.to_state.state not in [''unknown'', ''unavailable'', ''none'',
+      ''''] }}'
+  actions:
+  - delay: 00:00:02
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.vevor_restart_bypass
+  mode: single

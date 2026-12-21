@@ -1,0 +1,518 @@
+# Replace example station ID 1234 with the ID from your received JSON.
+# =========================================================
+# MQTT LAST UPDATE
+# =========================================================
+
+- trigger:
+    - platform: mqtt
+      topic: "rtl_433/vevor"
+
+  conditions:
+    - condition: template
+      value_template: >-
+        {{ trigger.payload_json is defined
+           and trigger.payload_json is mapping
+           and trigger.payload_json.get('model') == 'Vevor-7in1'
+           and trigger.payload_json.get('id') | int(-1) == 1234 }}
+
+  sensor:
+    - name: "Vevor Last Update"
+      unique_id: vevor_last_update
+      device_class: timestamp
+      state: "{{ now() }}"
+
+# =========================================================
+# MQTT WATCHDOG
+# =========================================================
+
+- binary_sensor:
+    - name: "Vevor Station MQTT"
+      unique_id: vevor_station_mqtt
+      state: >
+        {% set t = states('sensor.vevor_last_update') %}
+
+        {% if t in ['unknown','unavailable','none',''] %}
+          false
+        {% else %}
+          {{
+            (as_timestamp(now()) - as_timestamp(t)) < 180
+          }}
+        {% endif %}
+
+# WIND DIRECTION
+- trigger:
+    - platform: mqtt
+      topic: "rtl_433/vevor"
+    - platform: state
+      entity_id: binary_sensor.vevor_station_mqtt
+  action:
+    - variables:
+        packet: "{{ trigger.platform == 'mqtt' and trigger.payload_json is defined and trigger.payload_json is mapping and trigger.payload_json.get('model') == 'Vevor-7in1' and trigger.payload_json.get('id') | int(-1) == 1234 }}"
+        prev: "{{ state_attr('sensor.vevor_wind_direction_filtered', 'accepted_value') | float(none) }}"
+        candidate: "{{ state_attr('sensor.vevor_wind_direction_filtered', 'pending_value') | float(none) }}"
+        count: "{{ state_attr('sensor.vevor_wind_direction_filtered', 'pending_count') | int(0) }}"
+        new: "{{ trigger.payload_json.get('wind_dir_deg') | float(none) if packet and trigger.payload_json is defined and trigger.payload_json is mapping else none }}"
+        bypass: "{{ is_state('input_boolean.vevor_restart_bypass', 'on') }}"
+        elevation: "{{ state_attr('sun.sun', 'elevation') | float(none) }}"
+    - variables:
+        night: "{{ false }}"
+        valid: >-
+          {{ new is not none and new >= 0 and new <= 360 }}
+        normal: >-
+          {{ true }}
+        similar: >-
+          {{ new is not none and candidate is not none and (new - candidate) | abs <= 0 }}
+        allowed: "{{ true }}"
+    - variables:
+        accept: "{{ packet and valid and allowed and (normal or bypass or (similar and count >= 2)) }}"
+        pending: "{{ packet and valid and allowed and not (normal or bypass or (similar and count >= 2)) }}"
+  sensor:
+    - name: "Vevor Wind Direction Filtered"
+      unique_id: vevor_wind_direction_filtered
+      unit_of_measurement: "°"
+      state_class: measurement
+      availability: >-
+        {{ (packet or is_state('binary_sensor.vevor_station_mqtt', 'on')) and (night or accept or prev is not none) }}
+      state: >-
+        {{ 0 if night else (new if accept else prev) }}
+      attributes:
+        accepted_value: "{{ 0 if night else (new if accept else prev) }}"
+        pending_value: "{{ none if night or accept else (new if pending else (none if packet else candidate)) }}"
+        pending_count: "{{ 0 if night or accept else ((count + 1 if similar else 1) if pending else (0 if packet else count)) }}"
+
+# =========================================================
+# WIND AVG + WIND GUST
+# =========================================================
+
+- trigger:
+    - platform: mqtt
+      topic: "rtl_433/vevor"
+    - platform: state
+      entity_id: binary_sensor.vevor_station_mqtt
+
+  action:
+    - variables:
+        packet: >-
+          {{ trigger.platform == 'mqtt'
+             and trigger.payload_json is defined
+             and trigger.payload_json is mapping
+             and trigger.payload_json.get('model') == 'Vevor-7in1'
+             and trigger.payload_json.get('id') | int(-1) == 1234 }}
+
+        prev_avg: >-
+          {{ state_attr('sensor.vevor_wind_avg_filtered',
+             'accepted_value') | float(none) }}
+
+        prev_gust: >-
+          {{ state_attr('sensor.vevor_wind_gust_filtered',
+             'accepted_value') | float(none) }}
+
+        candidate_avg: >-
+          {{ state_attr('sensor.vevor_wind_avg_filtered',
+             'pending_value') | float(none) }}
+
+        candidate_gust: >-
+          {{ state_attr('sensor.vevor_wind_gust_filtered',
+             'pending_value') | float(none) }}
+
+        count: >-
+          {{ state_attr('sensor.vevor_wind_avg_filtered',
+             'pending_count') | int(0) }}
+
+        new_avg: >-
+          {{ trigger.payload_json.get('wind_avg_km_h') | float(none)
+             if packet else none }}
+
+        new_gust: >-
+          {{ trigger.payload_json.get('wind_max_km_h') | float(none)
+             if packet else none }}
+
+        bypass: >-
+          {{ is_state('input_boolean.vevor_restart_bypass', 'on') }}
+
+    - variables:
+        valid: >-
+          {{ new_avg is not none
+             and new_gust is not none
+             and 0 <= new_avg <= 150
+             and 0 <= new_gust <= 180
+             and new_avg <= new_gust }}
+
+        prev_valid: >-
+          {{ prev_avg is not none
+             and prev_gust is not none
+             and 0 <= prev_avg <= 150
+             and 0 <= prev_gust <= 180
+             and prev_avg <= prev_gust }}
+
+        normal_avg: >-
+          {{ prev_avg is none
+             or (new_avg is not none
+             and -40 <= new_avg - prev_avg <= 30) }}
+
+        normal_gust: >-
+          {{ prev_gust is none
+             or (new_gust is not none
+             and -60 <= new_gust - prev_gust <= 50) }}
+
+        similar: >-
+          {{ new_avg is not none
+             and new_gust is not none
+             and candidate_avg is not none
+             and candidate_gust is not none
+             and (new_avg - candidate_avg) | abs <= 15
+             and (new_gust - candidate_gust) | abs <= 25 }}
+
+    - variables:
+        accept: >-
+          {{ packet and valid
+             and (not prev_valid
+             or bypass
+             or (normal_avg and normal_gust)
+             or (similar and count >= 2)) }}
+
+    - variables:
+        pending: >-
+          {{ packet and valid and not accept }}
+
+        next_count: >-
+          {{ 0 if accept
+             else ((count + 1 if similar else 1)
+             if pending else (0 if packet else count)) }}
+
+  sensor:
+    # =====================================================
+    # WIND AVG
+    # =====================================================
+
+    - name: "Vevor Wind Avg Filtered"
+      unique_id: vevor_wind_avg_filtered
+      unit_of_measurement: "km/h"
+      device_class: wind_speed
+      state_class: measurement
+
+      availability: >-
+        {{ (packet or
+             is_state('binary_sensor.vevor_station_mqtt', 'on'))
+             and (accept or prev_valid) }}
+
+      state: >-
+        {{ new_avg if accept else prev_avg }}
+
+      attributes:
+        accepted_value: >-
+          {{ new_avg if accept else prev_avg }}
+
+        pending_value: >-
+          {{ none if accept
+             else (new_avg if pending
+             else (none if packet else candidate_avg)) }}
+
+        pending_count: "{{ next_count }}"
+
+    # =====================================================
+    # WIND GUST
+    # =====================================================
+
+    - name: "Vevor Wind Gust Filtered"
+      unique_id: vevor_wind_gust_filtered
+      unit_of_measurement: "km/h"
+      device_class: wind_speed
+      state_class: measurement
+
+      availability: >-
+        {{ (packet or
+             is_state('binary_sensor.vevor_station_mqtt', 'on'))
+             and (accept or prev_valid) }}
+
+      state: >-
+        {{ new_gust if accept else prev_gust }}
+
+      attributes:
+        accepted_value: >-
+          {{ new_gust if accept else prev_gust }}
+
+        pending_value: >-
+          {{ none if accept
+             else (new_gust if pending
+             else (none if packet else candidate_gust)) }}
+
+        pending_count: "{{ next_count }}"
+
+# TEMPERATURE
+- trigger:
+    - platform: mqtt
+      topic: "rtl_433/vevor"
+    - platform: state
+      entity_id: binary_sensor.vevor_station_mqtt
+  action:
+    - variables:
+        packet: "{{ trigger.platform == 'mqtt' and trigger.payload_json is defined and trigger.payload_json is mapping and trigger.payload_json.get('model') == 'Vevor-7in1' and trigger.payload_json.get('id') | int(-1) == 1234 }}"
+        prev: "{{ state_attr('sensor.vevor_temperature_filtered', 'accepted_value') | float(none) }}"
+        candidate: "{{ state_attr('sensor.vevor_temperature_filtered', 'pending_value') | float(none) }}"
+        count: "{{ state_attr('sensor.vevor_temperature_filtered', 'pending_count') | int(0) }}"
+        new: "{{ trigger.payload_json.get('temperature_C') | float(none) if packet and trigger.payload_json is defined and trigger.payload_json is mapping else none }}"
+        bypass: "{{ is_state('input_boolean.vevor_restart_bypass', 'on') }}"
+        elevation: "{{ state_attr('sun.sun', 'elevation') | float(none) }}"
+    - variables:
+        night: "{{ false }}"
+        valid: >-
+          {{ new is not none and new >= -35 and new <= 55 }}
+        normal: >-
+          {{ prev is none or (new is not none and -4 <= new - prev <= 4) }}
+        similar: >-
+          {{ new is not none and candidate is not none and (new - candidate) | abs <= 1.5 }}
+        allowed: "{{ true }}"
+    - variables:
+        accept: "{{ packet and valid and allowed and (normal or bypass or (similar and count >= 2)) }}"
+        pending: "{{ packet and valid and allowed and not (normal or bypass or (similar and count >= 2)) }}"
+  sensor:
+    - name: "Vevor Temperature Filtered"
+      unique_id: vevor_temperature_filtered
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      availability: >-
+        {{ (packet or is_state('binary_sensor.vevor_station_mqtt', 'on')) and (night or accept or prev is not none) }}
+      state: >-
+        {{ 0 if night else (new if accept else prev) }}
+      attributes:
+        accepted_value: "{{ 0 if night else (new if accept else prev) }}"
+        pending_value: "{{ none if night or accept else (new if pending else (none if packet else candidate)) }}"
+        pending_count: "{{ 0 if night or accept else ((count + 1 if similar else 1) if pending else (0 if packet else count)) }}"
+
+# HUMIDITY
+- trigger:
+    - platform: mqtt
+      topic: "rtl_433/vevor"
+    - platform: state
+      entity_id: binary_sensor.vevor_station_mqtt
+  action:
+    - variables:
+        packet: "{{ trigger.platform == 'mqtt' and trigger.payload_json is defined and trigger.payload_json is mapping and trigger.payload_json.get('model') == 'Vevor-7in1' and trigger.payload_json.get('id') | int(-1) == 1234 }}"
+        prev: "{{ state_attr('sensor.vevor_humidity_filtered', 'accepted_value') | float(none) }}"
+        candidate: "{{ state_attr('sensor.vevor_humidity_filtered', 'pending_value') | float(none) }}"
+        count: "{{ state_attr('sensor.vevor_humidity_filtered', 'pending_count') | int(0) }}"
+        new: "{{ trigger.payload_json.get('humidity') | float(none) if packet and trigger.payload_json is defined and trigger.payload_json is mapping else none }}"
+        bypass: "{{ is_state('input_boolean.vevor_restart_bypass', 'on') }}"
+        elevation: "{{ state_attr('sun.sun', 'elevation') | float(none) }}"
+    - variables:
+        night: "{{ false }}"
+        valid: >-
+          {{ new is not none and new >= 0 and new <= 100 }}
+        normal: >-
+          {{ prev is none or (new is not none and -25 <= new - prev <= 25) }}
+        similar: >-
+          {{ new is not none and candidate is not none and (new - candidate) | abs <= 8 }}
+        allowed: "{{ true }}"
+    - variables:
+        accept: "{{ packet and valid and allowed and (normal or bypass or (similar and count >= 2)) }}"
+        pending: "{{ packet and valid and allowed and not (normal or bypass or (similar and count >= 2)) }}"
+  sensor:
+    - name: "Vevor Humidity Filtered"
+      unique_id: vevor_humidity_filtered
+      unit_of_measurement: "%"
+      device_class: humidity
+      state_class: measurement
+      availability: >-
+        {{ (packet or is_state('binary_sensor.vevor_station_mqtt', 'on')) and (night or accept or prev is not none) }}
+      state: >-
+        {{ 0 if night else (new if accept else prev) }}
+      attributes:
+        accepted_value: "{{ 0 if night else (new if accept else prev) }}"
+        pending_value: "{{ none if night or accept else (new if pending else (none if packet else candidate)) }}"
+        pending_count: "{{ 0 if night or accept else ((count + 1 if similar else 1) if pending else (0 if packet else count)) }}"
+
+# LIGHT
+- trigger:
+    - platform: mqtt
+      topic: "rtl_433/vevor"
+    - platform: state
+      entity_id: binary_sensor.vevor_station_mqtt
+    - platform: time_pattern
+      minutes: "/1"
+  action:
+    - variables:
+        packet: "{{ trigger.platform == 'mqtt' and trigger.payload_json is defined and trigger.payload_json is mapping and trigger.payload_json.get('model') == 'Vevor-7in1' and trigger.payload_json.get('id') | int(-1) == 1234 }}"
+        prev: "{{ state_attr('sensor.vevor_light_filtered', 'accepted_value') | float(none) }}"
+        candidate: "{{ state_attr('sensor.vevor_light_filtered', 'pending_value') | float(none) }}"
+        count: "{{ state_attr('sensor.vevor_light_filtered', 'pending_count') | int(0) }}"
+        new: "{{ trigger.payload_json.get('light_lux') | float(none) if packet and trigger.payload_json is defined and trigger.payload_json is mapping else none }}"
+        bypass: "{{ is_state('input_boolean.vevor_restart_bypass', 'on') }}"
+        elevation: "{{ state_attr('sun.sun', 'elevation') | float(none) }}"
+    - variables:
+        night: "{{ elevation is not none and elevation < -6 }}"
+        valid: >-
+          {{ new is not none and new >= 0 and new <= 150000 and (elevation is none or elevation >= 5 or new <= (1000 if elevation < 0 else 25000)) }}
+        normal: >-
+          {{ prev is none or (new is not none and new <= prev * 2 + 5000) }}
+        similar: >-
+          {{ new is not none and candidate is not none and (new - candidate) | abs <= 10000 }}
+        allowed: "{{ true }}"
+    - variables:
+        accept: "{{ packet and valid and allowed and (normal or bypass or (similar and count >= 2)) }}"
+        pending: "{{ packet and valid and allowed and not (normal or bypass or (similar and count >= 2)) }}"
+  sensor:
+    - name: "Vevor Light Filtered"
+      unique_id: vevor_light_filtered
+      unit_of_measurement: "lx"
+      device_class: illuminance
+      state_class: measurement
+      availability: >-
+        {{ (packet or is_state('binary_sensor.vevor_station_mqtt', 'on')) and (night or accept or prev is not none) }}
+      state: >-
+        {{ 0 if night else (new if accept else prev) }}
+      attributes:
+        accepted_value: "{{ 0 if night else (new if accept else prev) }}"
+        pending_value: "{{ none if night or accept else (new if pending else (none if packet else candidate)) }}"
+        pending_count: "{{ 0 if night or accept else ((count + 1 if similar else 1) if pending else (0 if packet else count)) }}"
+
+# UV INDEX
+- trigger:
+    - platform: mqtt
+      topic: "rtl_433/vevor"
+    - platform: state
+      entity_id: binary_sensor.vevor_station_mqtt
+    - platform: time_pattern
+      minutes: "/1"
+  action:
+    - variables:
+        packet: "{{ trigger.platform == 'mqtt' and trigger.payload_json is defined and trigger.payload_json is mapping and trigger.payload_json.get('model') == 'Vevor-7in1' and trigger.payload_json.get('id') | int(-1) == 1234 }}"
+        prev: "{{ state_attr('sensor.vevor_uv_index_filtered', 'accepted_value') | float(none) }}"
+        candidate: "{{ state_attr('sensor.vevor_uv_index_filtered', 'pending_value') | float(none) }}"
+        count: "{{ state_attr('sensor.vevor_uv_index_filtered', 'pending_count') | int(0) }}"
+        new: "{{ trigger.payload_json.get('uvi') | float(none) if packet and trigger.payload_json is defined and trigger.payload_json is mapping else none }}"
+        bypass: "{{ is_state('input_boolean.vevor_restart_bypass', 'on') }}"
+        elevation: "{{ state_attr('sun.sun', 'elevation') | float(none) }}"
+    - variables:
+        night: "{{ elevation is not none and elevation < -6 }}"
+        valid: >-
+          {{ new is not none and new >= 0 and new <= 16 }}
+        normal: >-
+          {{ prev is none or (new is not none and -4 <= new - prev <= 4) }}
+        similar: >-
+          {{ new is not none and candidate is not none and (new - candidate) | abs <= 2 }}
+        allowed: "{{ true }}"
+    - variables:
+        accept: "{{ packet and valid and allowed and (normal or bypass or (similar and count >= 2)) }}"
+        pending: "{{ packet and valid and allowed and not (normal or bypass or (similar and count >= 2)) }}"
+  sensor:
+    - name: "Vevor UV Index Filtered"
+      unique_id: vevor_uv_index_filtered
+      state_class: measurement
+      availability: >-
+        {{ (packet or is_state('binary_sensor.vevor_station_mqtt', 'on')) and (night or accept or prev is not none) }}
+      state: >-
+        {{ 0 if night else (new if accept else prev) }}
+      attributes:
+        accepted_value: "{{ 0 if night else (new if accept else prev) }}"
+        pending_value: "{{ none if night or accept else (new if pending else (none if packet else candidate)) }}"
+        pending_count: "{{ 0 if night or accept else ((count + 1 if similar else 1) if pending else (0 if packet else count)) }}"
+
+# RSSI
+- trigger:
+    - platform: mqtt
+      topic: "rtl_433/vevor"
+    - platform: state
+      entity_id: binary_sensor.vevor_station_mqtt
+  action:
+    - variables:
+        packet: "{{ trigger.platform == 'mqtt' and trigger.payload_json is defined and trigger.payload_json is mapping and trigger.payload_json.get('model') == 'Vevor-7in1' and trigger.payload_json.get('id') | int(-1) == 1234 }}"
+        prev: "{{ state_attr('sensor.vevor_rssi_filtered', 'accepted_value') | float(none) }}"
+        candidate: "{{ state_attr('sensor.vevor_rssi_filtered', 'pending_value') | float(none) }}"
+        count: "{{ state_attr('sensor.vevor_rssi_filtered', 'pending_count') | int(0) }}"
+        new: "{{ trigger.payload_json.get('rssi') | float(none) if packet and trigger.payload_json is defined and trigger.payload_json is mapping else none }}"
+        bypass: "{{ is_state('input_boolean.vevor_restart_bypass', 'on') }}"
+        elevation: "{{ state_attr('sun.sun', 'elevation') | float(none) }}"
+    - variables:
+        night: "{{ false }}"
+        valid: >-
+          {{ new is not none and new >= -130 and new <= 0 }}
+        normal: >-
+          {{ prev is none or (new is not none and -25 <= new - prev <= 25) }}
+        similar: >-
+          {{ new is not none and candidate is not none and (new - candidate) | abs <= 10 }}
+        allowed: "{{ true }}"
+    - variables:
+        accept: "{{ packet and valid and allowed and (normal or bypass or (similar and count >= 2)) }}"
+        pending: "{{ packet and valid and allowed and not (normal or bypass or (similar and count >= 2)) }}"
+  sensor:
+    - name: "Vevor RSSI Filtered"
+      unique_id: vevor_rssi_filtered
+      unit_of_measurement: "dBm"
+      device_class: signal_strength
+      state_class: measurement
+      availability: >-
+        {{ (packet or is_state('binary_sensor.vevor_station_mqtt', 'on')) and (night or accept or prev is not none) }}
+      state: >-
+        {{ 0 if night else (new if accept else prev) }}
+      attributes:
+        accepted_value: "{{ 0 if night else (new if accept else prev) }}"
+        pending_value: "{{ none if night or accept else (new if pending else (none if packet else candidate)) }}"
+        pending_count: "{{ 0 if night or accept else ((count + 1 if similar else 1) if pending else (0 if packet else count)) }}"
+
+# RAIN TOTAL CLEAN
+- trigger:
+    - platform: mqtt
+      topic: "rtl_433/vevor"
+    - platform: state
+      entity_id: binary_sensor.vevor_station_mqtt
+  action:
+    - variables:
+        packet: "{{ trigger.platform == 'mqtt' and trigger.payload_json is defined and trigger.payload_json is mapping and trigger.payload_json.get('model') == 'Vevor-7in1' and trigger.payload_json.get('id') | int(-1) == 1234 }}"
+        prev: "{{ state_attr('sensor.vevor_rain_total_clean', 'accepted_value') | float(none) }}"
+        candidate: "{{ state_attr('sensor.vevor_rain_total_clean', 'pending_value') | float(none) }}"
+        count: "{{ state_attr('sensor.vevor_rain_total_clean', 'pending_count') | int(0) }}"
+        new: "{{ trigger.payload_json.get('rain_mm') | float(none) if packet and trigger.payload_json is defined and trigger.payload_json is mapping else none }}"
+        bypass: "{{ is_state('input_boolean.vevor_restart_bypass', 'on') }}"
+        elevation: "{{ state_attr('sun.sun', 'elevation') | float(none) }}"
+    - variables:
+        night: "{{ false }}"
+        valid: >-
+          {{ new is not none and new >= 0 }}
+        normal: >-
+          {{ prev is none or (new is not none and 0 <= new - prev <= 10) }}
+        similar: >-
+          {{ new is not none and candidate is not none and 0 <= new - candidate <= 10 }}
+        allowed: "{{ new is not none and (prev is none or new >= prev or new <= 2) }}"
+    - variables:
+        accept: "{{ packet and valid and allowed and (normal or bypass or (similar and count >= 2)) }}"
+        pending: "{{ packet and valid and allowed and not (normal or bypass or (similar and count >= 2)) }}"
+  sensor:
+    - name: "Vevor Rain Total Clean"
+      unique_id: vevor_rain_total_clean
+      unit_of_measurement: "mm"
+      device_class: precipitation
+      state_class: total_increasing
+      availability: >-
+        {{ (packet or is_state('binary_sensor.vevor_station_mqtt', 'on')) and (night or accept or prev is not none) }}
+      state: >-
+        {{ 0 if night else (new if accept else prev) }}
+      attributes:
+        accepted_value: "{{ 0 if night else (new if accept else prev) }}"
+        pending_value: "{{ none if night or accept else (new if pending else (none if packet else candidate)) }}"
+        pending_count: "{{ 0 if night or accept else ((count + 1 if similar else 1) if pending else (0 if packet else count)) }}"
+
+# RAIN DELTA CLEAN
+- trigger:
+    - platform: state
+      entity_id: sensor.vevor_rain_total_clean
+      to: null
+    - platform: time_pattern
+      seconds: "/30"
+  sensor:
+    - name: "Vevor Rain Delta Clean"
+      unique_id: vevor_rain_delta_clean
+      unit_of_measurement: "mm"
+      device_class: precipitation
+      state_class: measurement
+      availability: >-
+        {{ is_state('binary_sensor.vevor_station_mqtt', 'on') and is_number(states('sensor.vevor_rain_total_clean')) }}
+      state: >-
+        {% if trigger.platform == 'state' and trigger.from_state is not none and trigger.to_state is not none %}
+          {% set new = trigger.to_state.state | float(none) %}
+          {% set old = trigger.from_state.state | float(none) %}
+          {{ (new - old) | round(3) if new is not none and old is not none and new > old else 0 }}
+        {% else %}
+          0
+        {% endif %}

@@ -1,0 +1,175 @@
+# MQTT integration contents (sensor and binary_sensor lists).
+# Replace example station ID 1234 with the ID from your received JSON.
+sensor:
+- name: Vevor Temperature
+  state_topic: rtl_433/vevor
+  unit_of_measurement: °C
+  device_class: temperature
+  value_template: |-
+    {% if value_json is defined and value_json is mapping
+       and value_json.get('model') == 'Vevor-7in1'
+       and value_json.get('id') | int(-1) == 1234
+       and value_json.get('temperature_C') is not none %}
+      {{ value_json.temperature_C }}
+    {% else %}
+      {{ states(entity_id) }}
+    {% endif %}
+  unique_id: vevor_temperature_1234
+  availability_topic: rtl_433/vevor/status
+  payload_available: online
+  payload_not_available: offline
+- name: Vevor Humidity
+  state_topic: rtl_433/vevor
+  unit_of_measurement: '%'
+  device_class: humidity
+  value_template: |-
+    {% if value_json is defined and value_json is mapping
+       and value_json.get('model') == 'Vevor-7in1'
+       and value_json.get('id') | int(-1) == 1234
+       and value_json.get('humidity') is not none %}
+      {{ value_json.humidity }}
+    {% else %}
+      {{ states(entity_id) }}
+    {% endif %}
+  unique_id: vevor_humidity_1234
+  availability_topic: rtl_433/vevor/status
+  payload_available: online
+  payload_not_available: offline
+- name: Vevor Wind Avg
+  state_topic: rtl_433/vevor
+  unit_of_measurement: km/h
+  value_template: |-
+    {% if value_json is defined and value_json is mapping
+       and value_json.get('model') == 'Vevor-7in1'
+       and value_json.get('id') | int(-1) == 1234
+       and value_json.get('wind_avg_km_h') is not none %}
+      {{ value_json.wind_avg_km_h }}
+    {% else %}
+      {{ states(entity_id) }}
+    {% endif %}
+  unique_id: vevor_wind_avg_1234
+  availability_topic: rtl_433/vevor/status
+  payload_available: online
+  payload_not_available: offline
+- name: Vevor Wind Gust
+  state_topic: rtl_433/vevor
+  unit_of_measurement: km/h
+  value_template: |-
+    {% if value_json is defined and value_json is mapping
+       and value_json.get('model') == 'Vevor-7in1'
+       and value_json.get('id') | int(-1) == 1234
+       and value_json.get('wind_max_km_h') is not none %}
+      {{ value_json.wind_max_km_h }}
+    {% else %}
+      {{ states(entity_id) }}
+    {% endif %}
+  unique_id: vevor_wind_gust_1234
+  availability_topic: rtl_433/vevor/status
+  payload_available: online
+  payload_not_available: offline
+- name: Vevor Wind Direction
+  state_topic: rtl_433/vevor
+  unit_of_measurement: °
+  value_template: |-
+    {% if value_json is defined and value_json is mapping
+       and value_json.get('model') == 'Vevor-7in1'
+       and value_json.get('id') | int(-1) == 1234
+       and value_json.get('wind_dir_deg') is not none %}
+      {{ value_json.wind_dir_deg }}
+    {% else %}
+      {{ states(entity_id) }}
+    {% endif %}
+  unique_id: vevor_wind_dir_1234
+  availability_topic: rtl_433/vevor/status
+  payload_available: online
+  payload_not_available: offline
+- name: Vevor Rain
+  state_topic: rtl_433/vevor
+  unit_of_measurement: mm
+  device_class: precipitation
+  state_class: total_increasing
+  value_template: |-
+    {% if value_json is defined and value_json is mapping
+       and value_json.get('model') == 'Vevor-7in1'
+       and value_json.get('id') | int(-1) == 1234
+       and value_json.get('rain_mm') is not none %}
+      {{ value_json.rain_mm }}
+    {% else %}
+      {{ states(entity_id) }}
+    {% endif %}
+  unique_id: vevor_rain_1234
+  availability_topic: rtl_433/vevor/status
+  payload_available: online
+  payload_not_available: offline
+- name: Vevor UV Index
+  state_topic: rtl_433/vevor
+  value_template: |-
+    {% if value_json is defined and value_json is mapping
+       and value_json.get('model') == 'Vevor-7in1'
+       and value_json.get('id') | int(-1) == 1234
+       and value_json.get('uvi') is not none %}
+      {{ value_json.uvi }}
+    {% else %}
+      {{ states(entity_id) }}
+    {% endif %}
+  unique_id: vevor_uvi_1234
+  availability_topic: rtl_433/vevor/status
+  payload_available: online
+  payload_not_available: offline
+- name: Vevor Light
+  state_topic: rtl_433/vevor
+  unit_of_measurement: lx
+  device_class: illuminance
+  value_template: |-
+    {% if value_json is defined and value_json is mapping
+       and value_json.get('model') == 'Vevor-7in1'
+       and value_json.get('id') | int(-1) == 1234
+       and value_json.get('light_lux') is not none %}
+      {{ value_json.light_lux }}
+    {% else %}
+      {{ states(entity_id) }}
+    {% endif %}
+  unique_id: vevor_light_1234
+  availability_topic: rtl_433/vevor/status
+  payload_available: online
+  payload_not_available: offline
+- name: Vevor RSSI
+  state_topic: rtl_433/vevor
+  unit_of_measurement: dBm
+  value_template: |-
+    {% if value_json is defined and value_json is mapping
+       and value_json.get('model') == 'Vevor-7in1'
+       and value_json.get('id') | int(-1) == 1234
+       and value_json.get('rssi') is not none %}
+      {{ value_json.rssi }}
+    {% else %}
+      {{ states(entity_id) }}
+    {% endif %}
+  unique_id: vevor_rssi_1234
+  availability_topic: rtl_433/vevor/status
+  payload_available: online
+  payload_not_available: offline
+- name: Vevor Battery
+  state_topic: rtl_433/vevor
+  device_class: battery
+  unit_of_measurement: '%'
+  value_template: |-
+    {% if value_json is defined and value_json is mapping
+       and value_json.get('model') == 'Vevor-7in1'
+       and value_json.get('id') | int(-1) == 1234
+       and value_json.get('battery_ok') is not none %}
+      {{ 100 if value_json.battery_ok == 1 else 0 }}
+    {% else %}
+      {{ states(entity_id) }}
+    {% endif %}
+  unique_id: vevor_battery_1234
+  availability_topic: rtl_433/vevor/status
+  payload_available: online
+  payload_not_available: offline
+binary_sensor:
+- name: Vevor Receiver MQTT
+  unique_id: vevor_receiver_mqtt
+  state_topic: rtl_433/vevor/status
+  payload_on: online
+  payload_off: offline
+  device_class: connectivity
