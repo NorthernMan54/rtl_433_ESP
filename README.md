@@ -1,4 +1,4 @@
-# rtl_433_ESP (fork)
+﻿# rtl_433_ESP (fork)
 
 This repository is a fork of [NorthernMan54/rtl_433_ESP](https://github.com/NorthernMan54/rtl_433_ESP). Many thanks to NorthernMan54 — I made changes to integrate the project with Home Assistant via MQTT.
 
@@ -33,9 +33,9 @@ The Vevor station uses an FSK protocol. This repository includes a PlatformIO en
 
 2. Open Visual Studio Code and install/enable the PlatformIO and GitHub Repositories extensions.
 
-3. Open the PlatformIO project at `example/OOK_Receiver/platformio.ini`.
+3. Open the PlatformIO project at `examples/VEVOR_Receiver/platformio.ini`.
 
-4. Edit `example/OOK_Receiver/Include/secrets.h` with your Wi‑Fi and MQTT details.
+4. Copy `examples/VEVOR_Receiver/include/secrets.h.example` to `examples/VEVOR_Receiver/include/secrets.h` and edit it with your Wi‑Fi and MQTT details.
 
 Example `secrets.h`:
 ```c
@@ -80,7 +80,7 @@ I had the best reception at 868.35 MHz for my station. You can try other common 
 -DRF_MODULE_FREQUENCY=915.00   ; 915 MHz (US ISM band)
 ```
 
-Also update the frequency constant in `example/OOK_Receiver/OOK_Receiver.ino` .
+Also update the frequency constant in `example/VEVOR_Receiver/VEVOR_Receiver.ino` .
 
 ```ini
 '   #define RF_MODULE_FREQUENCY 868.35  '
@@ -128,3 +128,9 @@ This project is based on the work of [NorthernMan54](https://github.com/Northern
 
 - Original project: https://github.com/NorthernMan54/rtl_433_ESP
 - My fork: https://github.com/nabrog87/rtl_433_ESP
+
+## Upstream Library
+
+This fork is based on rtl_433_ESP v0.7.0.
+
+[Original library documentation](README_UPSTREAM.md)
