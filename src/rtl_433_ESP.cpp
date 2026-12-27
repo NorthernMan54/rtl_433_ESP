@@ -160,6 +160,12 @@ static bool _rssiCalibrated = false;
 
 bool rtl_433_ESP::ookModulation = OOK_MODULATION; // Defaults to true
 
+// Pulse limits for the active modulation, latched in initReceiver()
+static unsigned long minimumPulseLength =
+    OOK_MODULATION ? MINIMUM_PULSE_LENGTH_OOK : MINIMUM_PULSE_LENGTH_FSK;
+static unsigned long minimumSignalLength =
+    OOK_MODULATION ? MINIMUM_SIGNAL_LENGTH_OOK : MINIMUM_SIGNAL_LENGTH_FSK;
+
 int _totalRssi = 0;
 int _rssiCount = 0;
 
@@ -296,6 +302,11 @@ bool rtl_433_ESP::begin(byte inputPin, float receiveFrequency) {
   logprintfLn(LOG_INFO, STR_MODULE " gpio receive pin: %d", inputPin);
   logprintfLn(LOG_INFO, STR_MODULE " receive frequency: %f", receiveFrequency);
 #endif
+
+  minimumPulseLength =
+      ookModulation ? MINIMUM_PULSE_LENGTH_OOK : MINIMUM_PULSE_LENGTH_FSK;
+  minimumSignalLength =
+      ookModulation ? MINIMUM_SIGNAL_LENGTH_OOK : MINIMUM_SIGNAL_LENGTH_FSK;
 
   if (!rtlSetup()) {
     initializationError = rtl_433_ESPError::QueueCreation;
@@ -745,11 +756,11 @@ void ICACHE_RAM_ATTR rtl_433_ESP::interruptHandler() {
     if (!level) {
       // Falling edge: the preceding high interval is a pulse.
       _pretriggerPendingPulse =
-          duration > MINIMUM_PULSE_LENGTH && duration <= PRETRIGGER_WINDOW_US
+          duration > minimumPulseLength && duration <= PRETRIGGER_WINDOW_US
               ? duration
               : 0;
     } else if (_pretriggerPendingPulse > 0 &&
-               duration > MINIMUM_PULSE_LENGTH &&
+               duration > minimumPulseLength &&
                duration <= PRETRIGGER_WINDOW_US) {
       // Rising edge: complete and retain the pulse/gap pair.
       _pretriggerPulse[_pretriggerHead] = _pretriggerPendingPulse;
@@ -777,9 +788,9 @@ void ICACHE_RAM_ATTR rtl_433_ESP::interruptHandler() {
   /* We first do some filtering (same as pilight BPF) */
 
 #ifdef RF_CC1101
-  if (duration > MINIMUM_PULSE_LENGTH && currentRssi > rssiThreshold)
+  if (duration > minimumPulseLength && currentRssi > rssiThreshold)
 #else
-  if (duration > MINIMUM_PULSE_LENGTH) // SX127X RSSI Value drops for a 0 value,
+  if (duration > minimumPulseLength) // SX127X RSSI Value drops for a 0 value,
   // and the OOK floor compensates for this
 #endif
   {
@@ -834,11 +845,11 @@ void ICACHE_RAM_ATTR rtl_433_ESP::interruptHandler2() {
 
     if (!level) {
       _pretriggerPendingPulse2 =
-          duration > MINIMUM_PULSE_LENGTH && duration <= PRETRIGGER_WINDOW_US
+          duration > minimumPulseLength && duration <= PRETRIGGER_WINDOW_US
               ? duration
               : 0;
     } else if (_pretriggerPendingPulse2 > 0 &&
-               duration > MINIMUM_PULSE_LENGTH &&
+               duration > minimumPulseLength &&
                duration <= PRETRIGGER_WINDOW_US) {
       _pretriggerPulse2[_pretriggerHead2] = _pretriggerPendingPulse2;
       _pretriggerGap2[_pretriggerHead2] = duration;
@@ -862,7 +873,7 @@ void ICACHE_RAM_ATTR rtl_433_ESP::interruptHandler2() {
   volatile int* rssi = pulseTrain.rssi;
 #  endif
 
-  if (duration > MINIMUM_PULSE_LENGTH && currentRssi2 > rssiThreshold2) {
+  if (duration > minimumPulseLength && currentRssi2 > rssiThreshold2) {
 #  ifdef SIGNAL_RSSI
     rssi[_nrpulses2] = currentRssi2;
 #  endif
@@ -1322,11 +1333,11 @@ void rtl_433_ESP::rtl_433_ReceiverTask(void* pvParameters) {
 #if defined(RF_SX1276) || defined(RF_SX1278)
       // If we received a signal but had a minor drop in strength keep the
       // receiver running for an additional 150,000
-      else if (micros() - signalEnd < MINIMUM_SIGNAL_LENGTH)
+      else if (micros() - signalEnd < minimumSignalLength)
 #else
       // If we received a signal but had a minor drop in strength keep the
       // receiver running for an additional 40,000
-      else if (micros() - signalEnd < MINIMUM_SIGNAL_LENGTH && micros() - signalStart > 30000)
+      else if (micros() - signalEnd < minimumSignalLength && micros() - signalStart > 30000)
       // else if (micros() - signalEnd < PD_MAX_GAP_MS)
 #endif
       {
@@ -1342,7 +1353,7 @@ void rtl_433_ESP::rtl_433_ReceiverTask(void* pvParameters) {
           totalSignals++;
           if (rtl_433_capture::isCompleteSignal(
                   _nrpulses, signalEnd - signalStart, PD_MIN_PULSES,
-                  MINIMUM_SIGNAL_LENGTH)) {
+                  minimumSignalLength)) {
             uint8_t nextTrain = (_actualPulseTrain + 1) % RECEIVER_BUFFER_SIZE;
             portENTER_CRITICAL(&captureMux);
             if (!rtl_433_capture::canPublishToNextBuffer(
@@ -1531,7 +1542,7 @@ void rtl_433_ESP::rtl_433_ReceiverTask(void* pvParameters) {
           }
         }
         signalEnd2 = micros();
-      } else if (micros() - signalEnd2 < MINIMUM_SIGNAL_LENGTH &&
+      } else if (micros() - signalEnd2 < minimumSignalLength &&
                  micros() - signalStart2 > 30000) {
         // skip over signal drop outs
       } else // A signal is not present
@@ -1542,7 +1553,7 @@ void rtl_433_ESP::rtl_433_ReceiverTask(void* pvParameters) {
           totalSignals++;
           if (rtl_433_capture::isCompleteSignal(
                   _nrpulses2, signalEnd2 - signalStart2, PD_MIN_PULSES,
-                  MINIMUM_SIGNAL_LENGTH)) {
+                  minimumSignalLength)) {
             uint8_t nextTrain2 =
                 (_actualPulseTrain2 + 1) % RECEIVER_BUFFER_SIZE;
             portENTER_CRITICAL(&captureMux);

@@ -110,31 +110,51 @@
 
 // #define MAXPULSESTREAMLENGTH 750 // Pulse train buffer size
 
-// Set to false to enable FSK demodulators ( Experimental )
+// Default modulation at boot. Set to false to default to the FSK demodulators
+// ( Experimental ). Both decoder sets are always linked in, so the modulation
+// can also be selected at runtime by setting rtl_433_ESP::ookModulation before
+// the first call to initReceiver().
 #ifndef OOK_MODULATION
 #  define OOK_MODULATION true
 #endif
 
 // signals shorter than this are ignored in interrupt handler
 
-// Overridable from build flags. Defaults are unchanged; only the guards are new.
+// Per-modulation limits, selected at initReceiver() from
+// rtl_433_ESP::ookModulation, so one binary can serve both modulations.
 //
-// Without a guard the header's #define wins over any -D on the command line, so
-// a protocol whose symbol period or frame duration falls below the defaults
-// cannot be received without editing the library.
-#if OOK_MODULATION
-#  ifndef MINIMUM_PULSE_LENGTH
-#    define MINIMUM_PULSE_LENGTH 50
+// All are overridable from build flags. MINIMUM_PULSE_LENGTH and
+// MINIMUM_SIGNAL_LENGTH are still honoured and, when defined, apply to both
+// modulations ( previous behaviour ). Without a guard the header's #define wins
+// over any -D on the command line, so a protocol whose symbol period or frame
+// duration falls below the defaults cannot be received without editing the
+// library.
+#ifndef MINIMUM_PULSE_LENGTH_OOK
+#  ifdef MINIMUM_PULSE_LENGTH
+#    define MINIMUM_PULSE_LENGTH_OOK MINIMUM_PULSE_LENGTH
+#  else
+#    define MINIMUM_PULSE_LENGTH_OOK 50
 #  endif
-#  ifndef MINIMUM_SIGNAL_LENGTH
-#    define MINIMUM_SIGNAL_LENGTH 40000
+#endif
+#ifndef MINIMUM_SIGNAL_LENGTH_OOK
+#  ifdef MINIMUM_SIGNAL_LENGTH
+#    define MINIMUM_SIGNAL_LENGTH_OOK MINIMUM_SIGNAL_LENGTH
+#  else
+#    define MINIMUM_SIGNAL_LENGTH_OOK 40000
 #  endif
-#else
-#  ifndef MINIMUM_PULSE_LENGTH
-#    define MINIMUM_PULSE_LENGTH 30
+#endif
+#ifndef MINIMUM_PULSE_LENGTH_FSK
+#  ifdef MINIMUM_PULSE_LENGTH
+#    define MINIMUM_PULSE_LENGTH_FSK MINIMUM_PULSE_LENGTH
+#  else
+#    define MINIMUM_PULSE_LENGTH_FSK 30
 #  endif
-#  ifndef MINIMUM_SIGNAL_LENGTH
-#    define MINIMUM_SIGNAL_LENGTH 500
+#endif
+#ifndef MINIMUM_SIGNAL_LENGTH_FSK
+#  ifdef MINIMUM_SIGNAL_LENGTH
+#    define MINIMUM_SIGNAL_LENGTH_FSK MINIMUM_SIGNAL_LENGTH
+#  else
+#    define MINIMUM_SIGNAL_LENGTH_FSK 500
 #  endif
 #endif
 
@@ -550,14 +570,19 @@ public:
 
   static uint8_t OokFixedThreshold;
 
-  /*----------------------------- Future features -----------------------------*/
   /**
- * @brief OOK/FSK Modulation
- * true = OOK
- * false = FSK
- * 
- */
+   * @brief OOK/FSK Modulation
+   * true = OOK
+   * false = FSK
+   *
+   * Defaults to the OOK_MODULATION build flag. To select the modulation at
+   * runtime, set this before the first call to initReceiver(): the decoder
+   * table, the decoder task stack and the pulse limits are all sized from it
+   * once, so a later change needs a restart to take effect.
+   */
   static bool ookModulation;
+
+  /*----------------------------- Future features -----------------------------*/
 
   /**
    * @brief change receiver to OOK Modulation
