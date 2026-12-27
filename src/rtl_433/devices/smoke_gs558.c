@@ -96,20 +96,22 @@ static int smoke_gs558_callback(r_device *decoder, bitbuffer_t *bitbuffer)
     unit = b[0] & 0x1f; // 5 bits
     id = ((b[2] & 0x0f) << 11) | (b[1] << 3) | (b[0] >> 5); // 15 bits
 
-    if (id == 0 || id == 0x7fff)
-        return DECODE_FAIL_SANITY; // reject min/max to reduce false positives
+    // Reject min/max to reduce false positives. ID 0 is used by some EMOS GS558,
+    // accept it if the last nibble sent is 0x3 like in all other samples.
+    if ((id == 0 && (b[2] & 0xf0) != 0xc0) || id == 0x7fff) {
+        return DECODE_FAIL_SANITY;
+    }
 
     char code_str[7];
     snprintf(code_str, sizeof(code_str), "%02x%02x%02x", b[2], b[1], b[0]);
 
     /* clang-format off */
-    data_t *data = data_make(
-            "model",        "",             DATA_STRING, "Smoke-GS558",
-            "id",           "",             DATA_INT, id,
-            "unit",         "",             DATA_INT, unit,
-            "learn",        "",             DATA_INT, learn > 1,
-            "code",         "Raw Code",     DATA_STRING, code_str,
-            NULL);
+    data_t *data = data_new();
+    data_str(data, "model",        "",             NULL,         "Smoke-GS558");
+    data_int(data, "id",           "",             NULL,         id);
+    data_int(data, "unit",         "",             NULL,         unit);
+    data_int(data, "learn",        "",             NULL,         learn > 1);
+    data_str(data, "code",         "Raw Code",     NULL,         code_str);
     /* clang-format on */
     decoder_output_data(decoder, data);
 

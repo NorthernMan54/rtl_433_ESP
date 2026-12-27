@@ -53,7 +53,8 @@ echo "Contrib decoders updated"
 
 # flex.c is the -X template decoder (no modulation); LoRa decoders need lorawan.h and
 # LORA modulation, which the CC1101/SX127x OOK/FSK receivers do not provide.
-for problematic in blueline.c secplus_v2.c flex.c lorawan.c cotech_36_9231.c elsys_ers.c; do
+# tpms_valvecap_solar.c puts two bitbuffer_t (over 13 KB) on the 11.5 KB OOK decoder stack.
+for problematic in blueline.c secplus_v2.c flex.c lorawan.c cotech_36_9231.c elsys_ers.c tpms_valvecap_solar.c; do
     rm -f "$STAGING_DIR/$problematic"
 done
 

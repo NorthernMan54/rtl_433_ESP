@@ -58,7 +58,7 @@ static int maverick_xr30_callback(r_device *decoder, bitbuffer_t *bitbuffer)
     if (b[0] != 0xaa || b[1] != 0xaa || b[2] != 0xaa || b[3] != 0xd3 || b[4] != 0x91 || b[5] != 0xd3 || b[6] != 0x91)
         return DECODE_ABORT_EARLY; // preamble/sync missing
 
-    int sync   = b[3] << 24 | b[4] << 16 | b[5] << 8 | b[6];
+    int sync   = (uint32_t)b[3] << 24 | b[4] << 16 | b[5] << 8 | b[6];
     int flags  = (b[7] & 0xf0) >> 4;
     int temp1  = (b[7] & 0x0f) << 6 | (b[8] & 0xfc) >> 2;
     int temp2  = (b[8] & 0x03) << 8 | b[9];
@@ -80,13 +80,12 @@ static int maverick_xr30_callback(r_device *decoder, bitbuffer_t *bitbuffer)
     decoder_logf(decoder, 1, __func__, "digest %04x, chk_data %02x%02x%02x, digest xor'ed: %04x", digest, b[7], b[8], b[9], id);
 
     /* clang-format off */
-    data = data_make(
-            "model",            "",                     DATA_STRING, "Maverick-XR30",
-            "id",               "Session_ID",           DATA_INT,    id,
-            "status",           "Status",               DATA_STRING, status,
-            "temperature_1_C",  "TemperatureSensor1",   DATA_FORMAT, "%.2f C", DATA_DOUBLE, temp1_c,
-            "temperature_2_C",  "TemperatureSensor2",   DATA_FORMAT, "%.2f C", DATA_DOUBLE, temp2_c,
-            NULL);
+    data = data_new();
+    data_str(data, "model",            "",                     NULL,         "Maverick-XR30");
+    data_int(data, "id",               "Session_ID",           NULL,         id);
+    data_str(data, "status",           "Status",               NULL,         status);
+    data_dbl(data, "temperature_1_C",  "TemperatureSensor1",   "%.2f C",     temp1_c);
+    data_dbl(data, "temperature_2_C",  "TemperatureSensor2",   "%.2f C",     temp2_c);
     /* clang-format on */
 
     decoder_output_data(decoder, data);

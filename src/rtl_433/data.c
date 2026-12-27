@@ -55,6 +55,13 @@ typedef struct {
 } data_meta_type_t;
 
 static data_meta_type_t dmt[DATA_COUNT] = {
+    //  DATA_EMPTY
+    { .array_element_size       = 0,
+      .array_is_boxed           = false,
+      .array_elementwise_import = NULL,
+      .array_element_release    = NULL,
+      .value_release            = NULL },
+
     //  DATA_DATA
     { .array_element_size       = sizeof(data_t*),
       .array_is_boxed           = true,
@@ -314,6 +321,16 @@ R_API data_t *data_prepend(data_t *first, const char *key, const char *pretty_ke
     return result;
 }
 
+R_API data_t *data_new(void)
+{
+    data_t *empty = calloc(1, sizeof(*empty));
+    if (!empty) {
+        FATAL_CALLOC("data_new()"); // we must always return a list head
+    }
+    empty->type = DATA_EMPTY;
+    return empty;
+}
+
 // Wrappers for now, should be refactored.
 R_API data_t *data_int(data_t *first, char const *key, char const *pretty_key, char const *format, int val)
 {
@@ -420,6 +437,9 @@ R_API void data_output_free(data_output_t *output)
 R_API void print_value(data_output_t *output, data_type_t type, data_value_t value, char const *format)
 {
     switch (type) {
+    case DATA_EMPTY:
+        // skip empty elements
+        break;
     case DATA_FORMAT:
     case DATA_COUNT:
     case DATA_COND:
@@ -485,14 +505,16 @@ static void R_API_CALLCONV format_jsons_object(data_output_t *output, data_t *da
 
     bool separator = false;
     abuf_cat(&jsons->msg, "{");
-    while (data) {
+    for (; data; data = data->next) {
+        if (!data->key) {
+            continue;
+        }
         if (separator)
             abuf_cat(&jsons->msg, ",");
         output->print_string(output, data->key, NULL);
         abuf_cat(&jsons->msg, ":");
         print_value(output, data->type, data->value, data->format);
         separator = true;
-        data      = data->next;
     }
     abuf_cat(&jsons->msg, "}");
 }
@@ -566,12 +588,15 @@ static void R_API_CALLCONV format_jsons_double(data_output_t *output, double dat
         abuf_printf(&jsons->msg, "%g", data);
     }
     else {
-        abuf_printf(&jsons->msg, "%.5f", data);
+        size_t avail = jsons->msg.left;
+        int n = abuf_printf(&jsons->msg, "%.5f", data);
         // remove trailing zeros, always keep one digit after the decimal point
-        while (jsons->msg.left > 0 && *(jsons->msg.tail - 1) == '0' && *(jsons->msg.tail - 2) != '.') {
-            jsons->msg.tail--;
-            jsons->msg.left++;
-            *jsons->msg.tail = '\0';
+        if (n > 2 && (size_t)n < avail) {
+            while (*(jsons->msg.tail - 1) == '0' && *(jsons->msg.tail - 2) != '.') {
+                jsons->msg.tail--;
+                jsons->msg.left++;
+                *jsons->msg.tail = '\0';
+            }
         }
     }
 }

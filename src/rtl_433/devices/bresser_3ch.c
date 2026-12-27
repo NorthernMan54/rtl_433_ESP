@@ -76,21 +76,21 @@ static int bresser_3ch_decode(r_device *decoder, bitbuffer_t *bitbuffer)
 
     humidity = b[3];
 
-    if ((channel == 0) || (humidity > 100) || (temp_f < -20.0) || (temp_f > 160.0)) {
+    // Note that sensors might report humidity values up to ~110 rH
+    if ((channel == 0) || (humidity > 110) || (temp_f < -20.0) || (temp_f > 160.0)) {
         decoder_log(decoder, 1, __func__, "data error");
         return DECODE_FAIL_SANITY;
     }
 
     /* clang-format off */
-    data = data_make(
-            "model",         "",            DATA_STRING, "Bresser-3CH",
-            "id",            "Id",          DATA_INT,    id,
-            "channel",       "Channel",     DATA_INT,    channel,
-            "battery_ok",    "Battery",     DATA_INT,    !battery_low,
-            "temperature_F", "Temperature", DATA_FORMAT, "%.2f F", DATA_DOUBLE, temp_f,
-            "humidity",      "Humidity",    DATA_FORMAT, "%u %%", DATA_INT, humidity,
-            "mic",           "Integrity",   DATA_STRING, "CHECKSUM",
-            NULL);
+    data = data_new();
+    data_str(data, "model",         "",            NULL,         "Bresser-3CH");
+    data_int(data, "id",            "Id",          NULL,         id);
+    data_int(data, "channel",       "Channel",     NULL,         channel);
+    data_int(data, "battery_ok",    "Battery",     NULL,         !battery_low);
+    data_dbl(data, "temperature_F", "Temperature", "%.2f F",     temp_f);
+    data_int(data, "humidity",      "Humidity",    "%u %%",      humidity);
+    data_str(data, "mic",           "Integrity",   NULL,         "CHECKSUM");
     /* clang-format on */
 
     decoder_output_data(decoder, data);
@@ -173,14 +173,13 @@ static int bresser_3ch_v0_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     }
 
     /* clang-format off */
-    data_t *data = data_make(
-            "model",         "",            DATA_STRING, "Bresser-3CHv0",
-            "id",            "Id",          DATA_INT,    id,
-            "channel",       "Channel",     DATA_INT,    channel,
-            "battery_ok",    "Battery",     DATA_INT,    !battery_low,
-            "temperature_C", "Temperature", DATA_FORMAT, "%.1f C", DATA_DOUBLE, temp_raw * 0.1f,
-            "humidity",      "Humidity",    DATA_FORMAT, "%u %%", DATA_INT, humidity,
-            NULL);
+    data_t *data = data_new();
+    data_str(data, "model",         "",            NULL,         "Bresser-3CHv0");
+    data_int(data, "id",            "Id",          NULL,         id);
+    data_int(data, "channel",       "Channel",     NULL,         channel);
+    data_int(data, "battery_ok",    "Battery",     NULL,         !battery_low);
+    data_dbl(data, "temperature_C", "Temperature", "%.1f C",     temp_raw * 0.1f);
+    data_int(data, "humidity",      "Humidity",    "%u %%",      humidity);
     /* clang-format on */
 
     decoder_output_data(decoder, data);

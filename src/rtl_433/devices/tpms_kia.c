@@ -65,7 +65,7 @@ static int tpms_kia_decode(r_device *decoder, bitbuffer_t *bitbuffer, unsigned r
     unknown1    = b[0] >> 4;
     pressure    = b[0] << 4 | b[1] >> 4;
     temperature = b[1] << 4 | b[2] >> 4;
-    id          = b[2] << 28 | b[3] << 20 | b[4] << 12 | b[5] << 4 | b[6] >> 4;
+    id          = (uint32_t)b[2] << 28 | b[3] << 20 | b[4] << 12 | b[5] << 4 | b[6] >> 4;
     unknown2    = b[6] << 8 | b[7];
 
     // The last 3 bits in b[8] are beyond the packet length of 154 bits. Make them 000.
@@ -88,17 +88,16 @@ static int tpms_kia_decode(r_device *decoder, bitbuffer_t *bitbuffer, unsigned r
     float temperature_float = temperature - 50.0f;
 
     /* clang-format off */
-    data_t *data = data_make(
-            "model",            "",             DATA_STRING, "Kia",
-            "type",             "",             DATA_STRING, "TPMS",
-            "id",               "",             DATA_STRING, id_str,
-            "unknown1",         "",             DATA_STRING, unknown1_str,
-            "unknown2",         "",             DATA_STRING, unknown2_str,
-            "pressure_PSI",     "pressure",     DATA_FORMAT, "%.1f PSI", DATA_DOUBLE, pressure_float,
-            "temperature_C",    "temperature",  DATA_FORMAT, "%.0f C", DATA_DOUBLE, temperature_float,
-            "raw",              "",             DATA_STRING, raw,
-            "mic",              "Integrity",    DATA_STRING, "CRC",
-            NULL);
+    data_t *data = data_new();
+    data_str(data, "model",            "",             NULL,         "Kia");
+    data_str(data, "type",             "",             NULL,         "TPMS");
+    data_str(data, "id",               "",             NULL,         id_str);
+    data_str(data, "unknown1",         "",             NULL,         unknown1_str);
+    data_str(data, "unknown2",         "",             NULL,         unknown2_str);
+    data_dbl(data, "pressure_PSI",     "pressure",     "%.1f PSI",   pressure_float);
+    data_dbl(data, "temperature_C",    "temperature",  "%.0f C",     temperature_float);
+    data_str(data, "raw",              "",             NULL,         raw);
+    data_str(data, "mic",              "Integrity",    NULL,         "CRC");
     /* clang-format on */
 
     decoder_output_data(decoder, data);

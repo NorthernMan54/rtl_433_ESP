@@ -17,12 +17,12 @@
 NetAtmo outdoor temperature/humidity sensor and ultrasonic anemometer.
 
 There are several different message types with different message lengths.
-All signals are transmitted with a preamble (multiple) 0xa, followed by the syncword 0xe712,
+All signals are transmitted with a preamble (multiple) 0xa, followed by a 16 bit syncword,
 followed by the data length byte and the data segment, and finished by a two byte CRC.
 CRC16 calculation over all bytes after syncword should result in 0, if there were no bit errors
 
-- Data rate: 97.600 kbit/s
-- Sync word: 0xe712, e.g. using match=aae712 to eliminate false syncs
+- Data rate: 97.600 kbit/s to 100 kbit/s
+- Sync word: differs between installations, 0xe712, 0x8e4b and 0x8c6e are known, see issue #3649
 
 ## Message Formats (after sync word):
 
@@ -39,7 +39,8 @@ Every 50 seconds, example:
 - Byte  1 - 4        TBD, ID or address, never changing
 - Byte  5            TBD, status information
 - Byte  6            RF signal strength from base (db), signed byte, 0xad = -83 dB, 0x88 = no signal
-- Byte  8 + 7        Battery voltage (0.5 mV), signed short, 0x0d57 = 3415 => 6830 mV
+- Byte  8 + 7        Battery voltage (1 mV), signed short, 0x0d57 = 3415 => 3415 mV,
+                     the Netatmo cloud shows twice the value for modules with two batteries
 - Byte  9 - 16       TBD
 - Byte 17            firmware version, 0x35 = 53
 - Byte 18 - 21       TBD
@@ -107,18 +108,13 @@ Every 6 seconds, example:
 
 To get all raw messages from all NetAtmo sensors:
 
-    rtl_433 -f 868.95M -s 300k  -R - -X 'n=netatmoTHW,m=FSK_PCM,s=8.5,l=8.5,r=800,preamble=aaaae712,match=e712' -M level
-
-e.g. use "match=e71219" to get only the TH data message
+    rtl_433 -f 868.95M -s 1024k -R 0 -X 'n=netatmoTHW,m=FSK_PCM,s=8.5,l=8.5,r=800,preamble=aaaa' -M level
 
 */
 
 static int netatmo_thw_decode(r_device *decoder, bitbuffer_t *bitbuffer)
 {
-    uint8_t const preamble[] = {
-            0xaa, 0xaa,             // preamble
-            0xe7, 0x12,             // sync word
-    };
+    uint8_t const preamble[] = {0xaa, 0xaa};
 
     if (bitbuffer->num_rows != 1) {
         return DECODE_ABORT_EARLY;
@@ -128,67 +124,77 @@ static int netatmo_thw_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     // Validate message and reject it as fast as possible : check for preamble
     unsigned start_pos = bitbuffer_search(bitbuffer, row, 0, preamble, sizeof(preamble) * 8);
 
-    if (start_pos == bitbuffer->bits_per_row[row]) {
-        return DECODE_ABORT_EARLY; // no preamble detected
+    // Skip to the first bit pair that is not preamble
+    unsigned const row_bits = bitbuffer->bits_per_row[row];
+    while (start_pos + 2 <= row_bits
+            && bitrow_get_bit(bitbuffer->bb[row], start_pos)
+            && !bitrow_get_bit(bitbuffer->bb[row], start_pos + 1)) {
+        start_pos += 2;
+    }
+    if (start_pos + 2 > row_bits) {
+        return DECODE_ABORT_EARLY; // no preamble or no data after it
     }
 
-    uint8_t len;
-    bitbuffer_extract_bytes(bitbuffer, row, start_pos + sizeof(preamble) * 8, &len, 8);
-
-    if (start_pos + sizeof(preamble) * 8 + (len + 2) * 8 > bitbuffer->bits_per_row[row]) {
-        return DECODE_ABORT_LENGTH; // truncated message
-    }
-
+    // The sync word is not known, and the first bits of it can look like the preamble
     uint8_t frame[256 + 2 + 1] = {0}; // uint8_t max bytes + 2 bytes crc + 1 length byte
-    frame[0] = len;
+    int ret = DECODE_ABORT_LENGTH;
+    for (unsigned back = 0; back <= 4; back += 2) {
+        unsigned const len_pos = start_pos - back + 16;
+        if (len_pos + 9 * 8 > row_bits) {
+            continue; // shorter than the shortest message
+        }
 
-    // Get frame (len don't include the length byte and the crc16 bytes)
-    bitbuffer_extract_bytes(bitbuffer, row,
-            start_pos + (sizeof(preamble) + 1) * 8,
-            &frame[1], (len + 2) * 8);
+        uint8_t len;
+        bitbuffer_extract_bytes(bitbuffer, row, len_pos, &len, 8);
+        if (len < 6 || len_pos + (1 + len + 2) * 8 > row_bits) {
+            continue; // invalid length or truncated message
+        }
 
-    decoder_log_bitrow(decoder, 2, __func__, frame, (len + 1) * 8, "frame data");
+        // Get frame (len don't include the length byte and the crc16 bytes)
+        bitbuffer_extract_bytes(bitbuffer, row, len_pos, frame, (1 + len + 2) * 8);
+        decoder_log_bitrow(decoder, 2, __func__, frame, (1 + len + 2) * 8, "frame data");
 
-    uint16_t crc = crc16(frame, len + 1, 0x8005, 0xffff);
-
-    if ((frame[len + 1] << 8 | frame[len + 2]) != crc) {
-        decoder_logf(decoder, 1, __func__, "CRC invalid %04x != %04x",
-                frame[len + 1] << 8 | frame[len + 2], crc);
-        return DECODE_FAIL_MIC;
+        if (crc16(frame, 1 + len + 2, 0x8005, 0xffff) == 0) {
+            ret = 1;
+            break;
+        }
+        decoder_log(decoder, 1, __func__, "CRC invalid");
+        ret = DECODE_FAIL_MIC;
+    }
+    if (ret <= 0) {
+        return ret;
     }
     uint8_t *b = frame;
 
     int msg_len = b[0];
-    int id      = b[1] << 24 | b[2] << 16 | b[3] << 8 | b[4];
+    int id      = (uint32_t)b[1] << 24 | b[2] << 16 | b[3] << 8 | b[4];
     int signal  = (int8_t)b[6];
 
     data_t *data;
     if (msg_len == 6) {
         /* clang-format off */
-        data = data_make(
-                "model",        "",             DATA_STRING,    "NetAtmo-TH",
-                "id",           "ID Code",      DATA_FORMAT,    "%08x",        DATA_INT,    id,
-                "signal_dB",    "Signal",       DATA_FORMAT,    "%d dB",       DATA_INT,    signal,
-                "mic",          "Integrity",    DATA_STRING,    "CRC",
-                NULL);
+        data = data_new();
+        data_str(data, "model",        "",             NULL,         "NetAtmo-TH");
+        data_int(data, "id",           "ID Code",      "%08x",       id);
+        data_int(data, "signal_dB",    "Signal",       "%d dB",      signal);
+        data_str(data, "mic",          "Integrity",    NULL,         "CRC");
         /* clang-format on */
     }
     else if (msg_len == 0x19) {
-        int battery_mV = (b[8] * 256 + b[7]) * 2;
+        int battery_mV = b[8] * 256 + b[7];
         int temp_raw   = (int16_t)((b[23] << 8) | b[22]); // sign-extend
         float temp_c     = temp_raw * 0.1f;
         int humidity   = b[25];
 
         /* clang-format off */
-        data = data_make(
-                "model",         "",            DATA_STRING,    "NetAtmo-TH",
-                "id",            "House Code",  DATA_FORMAT,    "%08x",        DATA_INT,    id,
-                "battery_mV",    "Battery U",   DATA_FORMAT,    "%d mV",       DATA_INT,    battery_mV,
-                "signal_dB",     "Signal",      DATA_FORMAT,    "%d dB",       DATA_INT,    signal,
-                "temperature_C", "Temperature", DATA_FORMAT,    "%.01f C",     DATA_DOUBLE, temp_c,
-                "humidity",      "Humidity",    DATA_FORMAT,    "%u %%",       DATA_INT,    humidity,
-                "mic",           "Integrity",   DATA_STRING,    "CRC",
-                NULL);
+        data = data_new();
+        data_str(data, "model",         "",            NULL,         "NetAtmo-TH");
+        data_int(data, "id",            "House Code",  "%08x",       id);
+        data_int(data, "battery_mV",    "Battery U",   "%d mV",      battery_mV);
+        data_int(data, "signal_dB",     "Signal",      "%d dB",      signal);
+        data_dbl(data, "temperature_C", "Temperature", "%.01f C",    temp_c);
+        data_int(data, "humidity",      "Humidity",    "%u %%",      humidity);
+        data_str(data, "mic",           "Integrity",   NULL,         "CRC");
         /* clang-format on */
     }
     else if (msg_len == 0x31) {
@@ -203,29 +209,27 @@ static int netatmo_thw_decode(r_device *decoder, bitbuffer_t *bitbuffer)
         int wind_dir   = (int)(atan2f((float)ws45, (float)ws315) / (float)M_PI * 180 + 315) % 360;
 
         /* clang-format off */
-        data = data_make(
-                "model",         "",            DATA_STRING,  "NetAtmo-Wind",
-                "id",            "ID Code",     DATA_FORMAT,  "%08x",         DATA_INT,    id,
-                "battery_mV",    "Battery U",   DATA_FORMAT,  "%d mV",        DATA_INT,    battery_mV,
-                "signal_dB",     "Signal",      DATA_FORMAT,  "%d dB",        DATA_INT,    signal,
-                "raw_a_315",     "raw_a 315°",  DATA_FORMAT,  "%d",           DATA_INT,    raw_a_315,
-                "raw_b_315",     "raw_b 315°",  DATA_FORMAT,  "%d",           DATA_INT,    raw_b_315,
-                "raw_c_045",     "raw_c 045°",  DATA_FORMAT,  "%d",           DATA_INT,    raw_c_045,
-                "raw_d_045",     "raw_d 045°",  DATA_FORMAT,  "%d",           DATA_INT,    raw_d_045,
-                "wind_spd_km_h", "Wind Speed",  DATA_FORMAT,  "%.01f km/h",   DATA_DOUBLE, wind_speed,
-                "wind_dir_deg",  "Wind Dir",    DATA_FORMAT,  "%u °",        DATA_INT,    wind_dir,
-                "mic",           "Integrity",   DATA_STRING,  "CRC",
-                NULL);
+        data = data_new();
+        data_str(data, "model",         "",            NULL,         "NetAtmo-Wind");
+        data_int(data, "id",            "ID Code",     "%08x",       id);
+        data_int(data, "battery_mV",    "Battery U",   "%d mV",      battery_mV);
+        data_int(data, "signal_dB",     "Signal",      "%d dB",      signal);
+        data_int(data, "raw_a_315",     "raw_a 315°",  "%d",         raw_a_315);
+        data_int(data, "raw_b_315",     "raw_b 315°",  "%d",         raw_b_315);
+        data_int(data, "raw_c_045",     "raw_c 045°",  "%d",         raw_c_045);
+        data_int(data, "raw_d_045",     "raw_d 045°",  "%d",         raw_d_045);
+        data_dbl(data, "wind_spd_km_h", "Wind Speed",  "%.01f km/h", wind_speed);
+        data_int(data, "wind_dir_deg",  "Wind Dir",    "%u °",      wind_dir);
+        data_str(data, "mic",           "Integrity",   NULL,         "CRC");
         /* clang-format on */
     }
     else {
         /* clang-format off */
-        data = data_make(
-                "model",         "",            DATA_STRING,  "NetAtmo-THW",
-                "id",            "ID Code",     DATA_FORMAT,  "%08x",        DATA_INT,   id,
-                "signal_dB",     "Signal",      DATA_FORMAT,  "%d dB",       DATA_INT,   signal,
-                "mic",           "Integrity",   DATA_STRING,  "CRC",
-                NULL);
+        data = data_new();
+        data_str(data, "model",         "",            NULL,         "NetAtmo-THW");
+        data_int(data, "id",            "ID Code",     "%08x",       id);
+        data_int(data, "signal_dB",     "Signal",      "%d dB",      signal);
+        data_str(data, "mic",           "Integrity",   NULL,         "CRC");
         /* clang-format on */
     }
 

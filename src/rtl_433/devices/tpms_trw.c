@@ -94,10 +94,15 @@ static int tpms_trw_decode(r_device *decoder, bitbuffer_t *bitbuffer, int type)
         return DECODE_FAIL_MIC;
     }
 
+    // An all-zero message passes the CRC
+    if (!b[1] && !b[2] && !b[3] && !b[4]) {
+        return DECODE_FAIL_SANITY;
+    }
+
     decoder_log_bitrow(decoder, 2, __func__, b, 88, "MSG");
 
     int mode               = b[0];
-    int id                 = b[1] << 24 | b[2] << 16 | b[3] << 8 | b[4];
+    int id                 = (uint32_t)b[1] << 24 | b[2] << 16 | b[3] << 8 | b[4];
     int flags              = (b[5] & 0xF0) >> 4;
     int seq_num            = b[5] & 0x0F;
     int pressure_raw       = b[6];
@@ -108,23 +113,28 @@ static int tpms_trw_decode(r_device *decoder, bitbuffer_t *bitbuffer, int type)
     int oem_model          = (b[10] & 0xf0) >> 4;
 
     /* clang-format off */
-    data_t *data = data_make(
-            "model",            "",             DATA_STRING, "TRW",
-            "type",             "",             DATA_STRING, "TPMS",
-            "mode",             "",             DATA_FORMAT, "%02x",     DATA_INT, mode,
-            "id",               "",             DATA_FORMAT, "%08x",     DATA_INT, id,
+    data_t *data = data_new();
+    data_str(data, "model",            "",             NULL,         "TRW");
+    data_str(data, "type",             "",             NULL,         "TPMS");
+    data_int(data, "mode",             "",             "%02x",       mode);
+    data_int(data, "id",               "",             "%08x",       id);
             //"battery_ok",       "Battery_OK",   DATA_INT,    !low_batt,
-            "flags",            "Flags",        DATA_FORMAT, "%01x",     DATA_INT, flags,
-            "alert",            "Alert",        DATA_COND, flags == 0x6 || flags == 0x9, DATA_STRING, "Pressure increase/decrease !",
-            "seq_num",          "Seq Num",                               DATA_INT, seq_num,
-            "pressure_PSI",     "Pressure",     DATA_FORMAT, "%.1f PSI", DATA_DOUBLE, pressure_psi,
-            "temperature_C",    "Temperature",  DATA_FORMAT, "%.0f C",   DATA_DOUBLE, (double)temperature_C,
-            "motion_flags",     "Motion flags", DATA_FORMAT, "%02x",     DATA_INT, motion_flags,
-            "motion_status",    "Motion",       DATA_STRING, motion_flags == 0x0e ? "Parked" : "Moving",
-            "oem_model",        "OEM Model",    DATA_COND,   oem_model == 0x4, DATA_STRING, "OEM",
-            "oem_model",        "OEM Model",    DATA_COND,   oem_model == 0x0, DATA_STRING, "Clone",
-            "mic",              "Integrity",    DATA_STRING, "CRC",
-            NULL);
+    data_int(data, "flags",            "Flags",        "%01x",       flags);
+    if (flags == 0x6 || flags == 0x9) {
+        data_str(data, "alert",            "Alert",        NULL,         "Pressure increase/decrease !");
+    }
+    data_int(data, "seq_num",          "Seq Num",                               NULL,         seq_num);
+    data_dbl(data, "pressure_PSI",     "Pressure",     "%.1f PSI",   pressure_psi);
+    data_dbl(data, "temperature_C",    "Temperature",  "%.0f C",     (double)temperature_C);
+    data_int(data, "motion_flags",     "Motion flags", "%02x",       motion_flags);
+    data_str(data, "motion_status",    "Motion",       NULL,         motion_flags == 0x0e ? "Parked" : "Moving");
+    if (oem_model == 0x4) {
+        data_str(data, "oem_model",        "OEM Model",    NULL,         "OEM");
+    }
+    if (oem_model == 0x0) {
+        data_str(data, "oem_model",        "OEM Model",    NULL,         "Clone");
+    }
+    data_str(data, "mic",              "Integrity",    NULL,         "CRC");
     /* clang-format on */
 
     decoder_output_data(decoder, data);

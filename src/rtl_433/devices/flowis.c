@@ -38,6 +38,10 @@ Message layout type 1 (0x15 bytes of length), 4-bit nibble:
 - ?  xb: unknown
 - C 16b: CRC-16 with poly=0x8005 and init=0xFFFF over data after sync
 
+Newer meters send a longer type 1 message (0x19 bytes of length), which has the
+volume in litres at the end of the previous month as a 32 bit little-endian value
+at byte offset 22. It matches the volume minus the current month of type 2.
+
 Message type 2 uses the same length, type, meter ID and checksum fields.
 The payload is seven little-endian uint16 values in litres at byte offsets
 6, 8, 10, 12, 14, 16 and 18 (offset 0 is the length byte). These are monthly
@@ -111,7 +115,7 @@ static int flowis_decode(r_device *decoder, bitbuffer_t *bitbuffer)
         return DECODE_ABORT_LENGTH;
     }
 
-    int id = b[5] << 24 | b[4] << 16 | b[3] << 8 | b[2];
+    int id = (uint32_t)b[5] << 24 | b[4] << 16 | b[3] << 8 | b[2];
     if (type == 2) {
         double consumption[7];
         for (int month = 0; month < 7; ++month) {
@@ -120,25 +124,27 @@ static int flowis_decode(r_device *decoder, bitbuffer_t *bitbuffer)
         }
 
         /* clang-format off */
-        data_t *data = data_make(
-                "model",                    "",                    DATA_STRING, "Flowis",
-                "id",                       "Meter id",            DATA_INT,    id,
-                "msg_type",                 "Message Type",        DATA_INT,    type,
-                "consumption_month_0_m3",   "Current month",       DATA_FORMAT, "%.3f m3", DATA_DOUBLE, consumption[0],
-                "consumption_month_1_m3",   "1 month ago",         DATA_FORMAT, "%.3f m3", DATA_DOUBLE, consumption[1],
-                "consumption_month_2_m3",   "2 months ago",        DATA_FORMAT, "%.3f m3", DATA_DOUBLE, consumption[2],
-                "consumption_month_3_m3",   "3 months ago",        DATA_FORMAT, "%.3f m3", DATA_DOUBLE, consumption[3],
-                "consumption_month_4_m3",   "4 months ago",        DATA_FORMAT, "%.3f m3", DATA_DOUBLE, consumption[4],
-                "consumption_month_5_m3",   "5 months ago",        DATA_FORMAT, "%.3f m3", DATA_DOUBLE, consumption[5],
-                "consumption_month_6_m3",   "6 months ago",        DATA_FORMAT, "%.3f m3", DATA_DOUBLE, consumption[6],
-                "mic",                      "Integrity",           DATA_STRING, "CRC",
-                NULL);
+        data_t *data = data_new();
+        data_str(data, "model",                    "",                    NULL,         "Flowis");
+        data_int(data, "id",                       "Meter id",            NULL,         id);
+        data_int(data, "msg_type",                 "Message Type",        NULL,         type);
+        data_dbl(data, "consumption_month_0_m3",   "Current month",       "%.3f m3",    consumption[0]);
+        data_dbl(data, "consumption_month_1_m3",   "1 month ago",         "%.3f m3",    consumption[1]);
+        data_dbl(data, "consumption_month_2_m3",   "2 months ago",        "%.3f m3",    consumption[2]);
+        data_dbl(data, "consumption_month_3_m3",   "3 months ago",        "%.3f m3",    consumption[3]);
+        data_dbl(data, "consumption_month_4_m3",   "4 months ago",        "%.3f m3",    consumption[4]);
+        data_dbl(data, "consumption_month_5_m3",   "5 months ago",        "%.3f m3",    consumption[5]);
+        data_dbl(data, "consumption_month_6_m3",   "6 months ago",        "%.3f m3",    consumption[6]);
+        data_str(data, "mic",                      "Integrity",           NULL,         "CRC");
         /* clang-format on */
 
         decoder_output_data(decoder, data);
         return 1;
     }
     int volume = b[13] << 16 | b[12] << 8 | b[11];
+
+    int has_last_month = len >= 25;
+    uint32_t last_month = (uint32_t)b[25] << 24 | b[24] << 16 | b[23] << 8 | b[22];
 
     int fts_year = b[10] >> 2;
     int fts_mth  = ((b[9]>>6) | (b[10]&3)<<2);
@@ -150,16 +156,18 @@ static int flowis_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     snprintf(fts_str, sizeof(fts_str), "%4d-%02d-%02dT%02d:%02d:%02d", fts_year + 2000, fts_mth, fts_day, fts_hour, fts_min, fts_sec);
 
     /* clang-format off */
-    data_t *data = data_make(
-            "model",        "",             DATA_STRING, "Flowis",
-            "id",           "Meter id",     DATA_INT,    id,
-            "msg_type",     "Message Type", DATA_INT,    type,
-            "volume_m3",    "Volume",       DATA_FORMAT, "%.3f m3", DATA_DOUBLE, volume/1000.0,
-            "device_time",  "Device time",  DATA_STRING, fts_str,
-            "alarm",        "Alarm",        DATA_INT,    b[15],
-            "backflow",     "Backflow",     DATA_INT,    b[14],
-            "mic",          "Integrity",    DATA_STRING, "CRC",
-            NULL);
+    data_t *data = data_new();
+    data_str(data, "model",        "",             NULL,         "Flowis");
+    data_int(data, "id",           "Meter id",     NULL,         id);
+    data_int(data, "msg_type",     "Message Type", NULL,         type);
+    data_dbl(data, "volume_m3",    "Volume",       "%.3f m3",    volume/1000.0);
+    if (has_last_month) {
+        data_dbl(data, "volume_last_month_m3", "Volume last month", "%.3f m3",    last_month / 1000.0);
+    }
+    data_str(data, "device_time",  "Device time",  NULL,         fts_str);
+    data_int(data, "alarm",        "Alarm",        NULL,         b[15]);
+    data_int(data, "backflow",     "Backflow",     NULL,         b[14]);
+    data_str(data, "mic",          "Integrity",    NULL,         "CRC");
     /* clang-format on */
 
     decoder_output_data(decoder, data);
@@ -171,6 +179,7 @@ static char const *const output_fields[] = {
         "id",
         "msg_type",
         "volume_m3",
+        "volume_last_month_m3",
         "device_time",
         "alarm",
         "backflow",

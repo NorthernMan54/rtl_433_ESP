@@ -51,6 +51,7 @@
 #include <stddef.h>
 
 typedef enum {
+  DATA_EMPTY,  /**< no data is stored, skip while printing */
   DATA_DATA,   /**< pointer to data is stored */
   DATA_INT,    /**< pointer to integer is stored */
   DATA_DOUBLE, /**< pointer to a double is stored */
@@ -135,6 +136,11 @@ R_API data_t *data_append(data_t *first, const char *key,
 */
 R_API data_t *data_prepend(data_t *first, const char *key,
                            const char *pretty_key, ...);
+
+/** Creates a new structured data object list by creating an empty head object.
+ */
+R_API data_t *data_new(void);
+
 /** Adds to a structured data object, by appending `int` data.
 
     Type-safe alternative to `data_make()` and `data_append()`.

@@ -44,12 +44,17 @@ Example datagram:
 
 static int wec2103_decode(r_device *decoder, bitbuffer_t *bitbuffer)
 {
-    if (bitbuffer->num_rows != 6 || bitbuffer->bits_per_row[2] != 42) {
+    if (bitbuffer->num_rows != 6 || bitbuffer->bits_per_row[2] != 42 || bitbuffer->bits_per_row[3] != 42) {
         return DECODE_ABORT_LENGTH;
     }
 
     uint8_t b[5];
     bitbuffer_extract_bytes(bitbuffer, 3, 0, b, 40);
+
+    // Reject all-zero rows which trivially pass CRC-4 with init 0.
+    if (!b[0] && !b[1] && !b[2] && !b[3] && !b[4]) {
+        return DECODE_FAIL_SANITY;
+    }
 
     int crc_received = b[1] >> 4;
     b[1] = (b[1] & 0x0F) | ((b[4] & 0x0f) << 4);
@@ -66,20 +71,23 @@ static int wec2103_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     float temp_f    = (temp_raw - 900) * 0.1f;
     int humidity    = ((b[3] & 0x0f) * 10) + ((b[4] & 0xf0) >> 4);
     int button      = (b[1] & 0x08) >> 3;
-    int battery_low = (b[1] & 0x04) >> 3;
+    int battery_low = (b[1] & 0x04) >> 2;
+
+    if (channel == 0 || (b[4] >> 4) > 9 || humidity > 100 || temp_f < -40.0f || temp_f > 158.0f) {
+        return DECODE_FAIL_SANITY;
+    }
 
     /* clang-format off */
-    data_t *data = data_make(
-            "model",            "",             DATA_STRING, "WEC-2103",
-            "id",               "ID",           DATA_INT,    device_id,
-            "channel",          "Channel",      DATA_INT,    channel,
-            "battery_ok",       "Battery",      DATA_INT,    !battery_low,
-            "button",           "Button",       DATA_INT,    button,
-            "temperature_F",    "Temperature",  DATA_FORMAT, "%.2f F", DATA_DOUBLE, temp_f,
-            "humidity",         "Humidity",     DATA_FORMAT, "%u %%", DATA_INT, humidity,
-            "flags",            "Flags",        DATA_INT,    flags,
-            "mic",              "Integrity",    DATA_STRING, "CRC",
-            NULL);
+    data_t *data = data_new();
+    data_str(data, "model",            "",             NULL,         "WEC-2103");
+    data_int(data, "id",               "ID",           NULL,         device_id);
+    data_int(data, "channel",          "Channel",      NULL,         channel);
+    data_int(data, "battery_ok",       "Battery",      NULL,         !battery_low);
+    data_int(data, "button",           "Button",       NULL,         button);
+    data_dbl(data, "temperature_F",    "Temperature",  "%.2f F",     temp_f);
+    data_int(data, "humidity",         "Humidity",     "%u %%",      humidity);
+    data_int(data, "flags",            "Flags",        NULL,         flags);
+    data_str(data, "mic",              "Integrity",    NULL,         "CRC");
     /* clang-format on */
 
     decoder_output_data(decoder, data);

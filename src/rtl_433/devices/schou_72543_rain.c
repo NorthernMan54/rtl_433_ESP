@@ -87,16 +87,15 @@ static int schou_72543_rain_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     float temperature_F = (((b[6] << 8) | b[5]) - 900) * 0.1f; // -40.0 to +158     degF
 
     /* clang-format off */
-    data_t   *data = data_make(
-            "model",            "",             DATA_STRING, "Schou-72543",
-            "id",               "ID",           DATA_INT,    device_id,
-            "temperature_F",    "Temperature",  DATA_FORMAT, "%.1f F",  DATA_DOUBLE, temperature_F,
-            "rain_mm",          "Rain",         DATA_FORMAT, "%.1f mm", DATA_DOUBLE, rain_mm,
-            "battery_ok",       "Battery_ok",   DATA_INT,    !battery_low,
-            "msg_counter",      "Counter",      DATA_INT,    message_counter,
-            "msg_repeat",       "Msg_repeat",   DATA_INT,    message_repeat,
-            "mic",              "Integrity",    DATA_STRING, "CHECKSUM",
-            NULL);
+    data_t   *data = data_new();
+    data_str(data, "model",            "",             NULL,         "Schou-72543");
+    data_int(data, "id",               "ID",           NULL,         device_id);
+    data_dbl(data, "temperature_F",    "Temperature",  "%.1f F",     temperature_F);
+    data_dbl(data, "rain_mm",          "Rain",         "%.1f mm",    rain_mm);
+    data_int(data, "battery_ok",       "Battery_ok",   NULL,         !battery_low);
+    data_int(data, "msg_counter",      "Counter",      NULL,         message_counter);
+    data_int(data, "msg_repeat",       "Msg_repeat",   NULL,         message_repeat);
+    data_str(data, "mic",              "Integrity",    NULL,         "CHECKSUM");
     /* clang-format on */
 
     decoder_output_data(decoder, data);
@@ -124,4 +123,90 @@ r_device const schou_72543_rain = {
         .reset_limit = 2712,
         .decode_fn   = &schou_72543_rain_decode,
         .fields      = output_fields,
+};
+
+/**
+TFA Dostmann 30.3252.01 rain gauge and thermometer, sold with a base unit as 47.3006.01 V2.
+
+Newer version of the Schou 72543 with the same data layout, but inverted bits and a
+faster PWM: 0 is a 240 us pulse, 1 is a 480 us pulse, with a period of 730 us.
+A message is sent as 6 rows of 66 bits.
+
+    IIII IIII IIII IIII BSxx xxxx rrrr rrrr RRRR RRRR tttt tttt TTTT TTTT CCCC CCCC 00
+
+- I: 16 bit random ID, changes after every battery change
+- B: 1 bit battery low
+- S: 1 bit startup, set in the first messages after a battery change
+- R: 16 bit little endian rain count, starts at 0xff88 after a battery change
+- T: 16 bit little endian temperature, 0.1 F, offset 900
+- C: 8 bit sum of the first 7 bytes
+
+A rain count is about 0.098 mm: the display showed 0.9 mm after 10 counts and
+12.8 mm after 131 counts.
+
+See https://github.com/merbanan/rtl_433/issues/3671
+*/
+static int tfa_303252_decode(r_device *decoder, bitbuffer_t *bitbuffer)
+{
+    bitbuffer_invert(bitbuffer);
+
+    int row = bitbuffer_find_repeated_prefix(bitbuffer, 3, 64);
+    if (row < 0 || bitbuffer->bits_per_row[row] > 67) {
+        return DECODE_ABORT_EARLY;
+    }
+
+    uint8_t *b = bitbuffer->bb[row];
+    int sum    = add_bytes(b, 7);
+    if (sum == 0) {
+        return DECODE_ABORT_EARLY;
+    }
+    if ((sum & 0xff) != b[7]) {
+        decoder_log_bitrow(decoder, 1, __func__, b, 66, "Checksum error");
+        return DECODE_FAIL_MIC;
+    }
+
+    int id              = (b[0] << 8) | b[1];
+    int battery_low     = b[2] >> 7;
+    int startup         = (b[2] >> 6) & 1;
+    int rain_count      = (((b[4] << 8) | b[3]) - 0xff88) & 0xffff;
+    float temperature_F = (((b[6] << 8) | b[5]) - 900) * 0.1f;
+    if ((b[2] & 0x3f) || temperature_F < -40.0f || temperature_F > 158.0f) {
+        return DECODE_FAIL_SANITY;
+    }
+
+    /* clang-format off */
+    data_t *data = data_new();
+    data_str(data, "model",            "",             NULL,         "TFA-303252");
+    data_int(data, "id",               "",             NULL,         id);
+    data_int(data, "battery_ok",       "Battery",      NULL,         !battery_low);
+    data_int(data, "startup",          "Startup",      NULL,         startup);
+    data_dbl(data, "temperature_F",    "Temperature",  "%.1f F",     temperature_F);
+    data_dbl(data, "rain_mm",          "Rain",         "%.1f mm",    rain_count * 0.098f);
+    data_str(data, "mic",              "Integrity",    NULL,         "CHECKSUM");
+    /* clang-format on */
+
+    decoder_output_data(decoder, data);
+    return 1;
+}
+
+static char const *const tfa_303252_output_fields[] = {
+        "model",
+        "id",
+        "battery_ok",
+        "startup",
+        "temperature_F",
+        "rain_mm",
+        "mic",
+        NULL,
+};
+
+r_device const tfa_303252 = {
+        .name        = "TFA Dostmann 30.3252.01/47.3006.01 V2 Rain Gauge and Thermometer",
+        .modulation  = OOK_PULSE_PWM,
+        .short_width = 244,
+        .long_width  = 480,
+        .sync_width  = 730,
+        .reset_limit = 2000,
+        .decode_fn   = &tfa_303252_decode,
+        .fields      = tfa_303252_output_fields,
 };

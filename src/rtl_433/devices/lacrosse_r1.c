@@ -147,6 +147,13 @@ static int lacrosse_r1_decode(r_device *decoder, bitbuffer_t *bitbuffer)
         rev = 9; // LTV-W1/W2
     }
     else if (chk == 0 && b[10] != 0) {
+        // The LTV-WSDTH01 has the same length and CRC, but valid values for humidity and wind direction here
+        int humidity  = ((b[5] & 0x0f) << 8) | b[6];
+        int direction = ((b[8] & 0x0f) << 8) | b[9];
+        if (humidity <= 100 && direction <= 360) {
+            decoder_log(decoder, 1, __func__, "LTV-WSDTH01 message");
+            return DECODE_FAIL_SANITY;
+        }
         rev = 3; // LTV-R3 and TFA 30.3802.02
     }
     else {
@@ -157,7 +164,7 @@ static int lacrosse_r1_decode(r_device *decoder, bitbuffer_t *bitbuffer)
         }
     }
 
-    decoder_log_bitrow(decoder, 1, __func__, b, bitbuffer->bits_per_row[0] - offset, "");
+    decoder_log_bitrow(decoder, 1, __func__, b, sizeof(b) * 8, "");
 
     // Note that the rain zero value is 00aa00 with a known byte order of HH??LL.
     // We just prepend the middle byte and assume whitening. Let's hope we get feedback someday.
@@ -177,20 +184,35 @@ static int lacrosse_r1_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     float wspeed_kmh = raw_wind * 0.1f;
 
     /* clang-format off */
-    data_t *data = data_make(
-            "model",            "",                 DATA_COND,   rev == 1,  DATA_STRING, "LaCrosse-R1",
-            "model",            "",                 DATA_COND,   rev == 3,  DATA_STRING, "LaCrosse-R3",
-            "model",            "",                 DATA_COND,   rev == 9,  DATA_STRING, "LaCrosse-W1",
-            "id",               "Sensor ID",        DATA_FORMAT, "%06x",    DATA_INT,    id,
-            "battery_ok",       "Battery",          DATA_INT,    !batt_low,
-            "startup",          "Startup",          DATA_COND,   startup,   DATA_INT,    startup,
-            "seq",              "Sequence",         DATA_INT,    seq,
-            "flags",            "Unknown",          DATA_COND,   flags,     DATA_INT,    flags,
-            "rain_mm",          "Total Rain",       DATA_COND,   rev != 9,  DATA_FORMAT, "%.2f mm", DATA_DOUBLE, rain_mm,
-            "rain2_mm",         "Total Rain2",      DATA_COND,   rev == 3,  DATA_FORMAT, "%.2f mm", DATA_DOUBLE, rain2_mm,
-            "wind_avg_km_h",    "Wind Speed",       DATA_COND,   rev == 9,  DATA_FORMAT, "%.1f km/h", DATA_DOUBLE, wspeed_kmh,
-            "mic",              "Integrity",        DATA_STRING, "CRC",
-            NULL);
+    data_t *data = data_new();
+    if (rev == 1) {
+        data_str(data, "model",            "",                 NULL,         "LaCrosse-R1");
+    }
+    if (rev == 3) {
+        data_str(data, "model",            "",                 NULL,         "LaCrosse-R3");
+    }
+    if (rev == 9) {
+        data_str(data, "model",            "",                 NULL,         "LaCrosse-W1");
+    }
+    data_int(data, "id",               "Sensor ID",        "%06x",       id);
+    data_int(data, "battery_ok",       "Battery",          NULL,         !batt_low);
+    if (startup) {
+        data_int(data, "startup",          "Startup",          NULL,         startup);
+    }
+    data_int(data, "seq",              "Sequence",         NULL,         seq);
+    if (flags) {
+        data_int(data, "flags",            "Unknown",          NULL,         flags);
+    }
+    if (rev != 9) {
+        data_dbl(data, "rain_mm",          "Total Rain",       "%.2f mm",    rain_mm);
+    }
+    if (rev == 3) {
+        data_dbl(data, "rain2_mm",         "Total Rain2",      "%.2f mm",    rain2_mm);
+    }
+    if (rev == 9) {
+        data_dbl(data, "wind_avg_km_h",    "Wind Speed",       "%.1f km/h",  wspeed_kmh);
+    }
+    data_str(data, "mic",              "Integrity",        NULL,         "CRC");
     /* clang-format on */
 
     decoder_output_data(decoder, data);
