@@ -47,6 +47,9 @@ static void R_API_CALLCONV print_log_data(data_output_t *output, data_t *data, c
 
     fputc('{', log->file);
     for (bool separator = false; data; data = data->next) {
+        if (!data->key) {
+            continue; // skip empty elements
+        }
         if (separator)
             fprintf(log->file, ", ");
         output->print_string(output, data->key, NULL);
@@ -90,7 +93,9 @@ static void R_API_CALLCONV data_output_log_print(data_output_t *output, data_t *
     data_t *data_lvl = NULL;
     data_t *data_msg = NULL;
     for (data_t *d = data; d; d = d->next) {
-        if (!strcmp(d->key, "src"))
+        if (!d->key)
+            continue; // skip empty elements
+        else if (!strcmp(d->key, "src"))
             data_src = d;
         else if (!strcmp(d->key, "lvl"))
             data_lvl = d;
@@ -116,7 +121,8 @@ static void R_API_CALLCONV data_output_log_print(data_output_t *output, data_t *
 
     for (; data; data = data->next) {
         // skip logging keys
-        if (!strcmp(data->key, "time")
+        if (!data->key
+                || !strcmp(data->key, "time")
                 || !strcmp(data->key, "src")
                 || !strcmp(data->key, "lvl")
                 || !strcmp(data->key, "msg")

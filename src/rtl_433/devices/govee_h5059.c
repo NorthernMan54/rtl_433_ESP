@@ -281,7 +281,7 @@ static int govee_h5059_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     int battery_pct = -1;
     int is_h5830    = 0;
 
-    char const *event = "Unknown";
+    char const *event;
     if (msg_class == GOVEE_H5059_MSG_CLASS_TELEMETRY) {
         event = "Telemetry";
         if (dec[GOVEE_H5059_PRODUCT_OFFSET] == GOVEE_H5059_PRODUCT_H5830) {
@@ -312,25 +312,41 @@ static int govee_h5059_decode(r_device *decoder, bitbuffer_t *bitbuffer)
         event = "Class 0x02";
     }
     else {
+        // event = "Unknown";
         return DECODE_ABORT_EARLY;
     }
 
     /* clang-format off */
-    data_t *data = data_make(
-            "model",        "",                 DATA_COND,   is_h5830,  DATA_STRING, "Govee-H5830",
-            "model",        "",                 DATA_COND,   !is_h5830, DATA_STRING, "Govee-H5059",
-            "id",           "",                 DATA_STRING, id_str,
-            "id_wire",      "",                 DATA_STRING, id_wire_str,
-            "event",        "",                 DATA_STRING, event,
-            "msg_class",    "",                 DATA_FORMAT, "0x%02x", DATA_INT, msg_class,
-            "subtype",      "",                 DATA_COND,   subtype >= 0, DATA_FORMAT, "0x%02x", DATA_INT, subtype,
-            "detect_wet",   "",                 DATA_COND,   leak_status >= 0, DATA_INT, leak_status,
-            "leak_top",     "",                 DATA_COND,   leak_status == GOVEE_H5059_LEAK_WET, DATA_INT, leak_top == GOVEE_H5059_LEAK_FLAG_ACTIVE,
-            "leak_bottom",  "",                 DATA_COND,   leak_status == GOVEE_H5059_LEAK_WET, DATA_INT, leak_bottom == GOVEE_H5059_LEAK_FLAG_ACTIVE,
-            "battery_ok",   "Battery level",    DATA_COND,   battery_pct >= 0, DATA_DOUBLE, battery_pct * 0.01,
-            "battery_pct",  "Battery level",    DATA_COND,   battery_pct >= 0, DATA_FORMAT, "%d %%", DATA_INT, battery_pct,
-            "mic",          "Integrity",        DATA_STRING, "CRC",
-            NULL);
+    data_t *data = data_new();
+    if (is_h5830) {
+        data_str(data, "model",        "",                 NULL,         "Govee-H5830");
+    }
+    if (!is_h5830) {
+        data_str(data, "model",        "",                 NULL,         "Govee-H5059");
+    }
+    data_str(data, "id",           "",                 NULL,         id_str);
+    data_str(data, "id_wire",      "",                 NULL,         id_wire_str);
+    data_str(data, "event",        "",                 NULL,         event);
+    data_int(data, "msg_class",    "",                 "0x%02x",     msg_class);
+    if (subtype >= 0) {
+        data_int(data, "subtype",      "",                 "0x%02x",     subtype);
+    }
+    if (leak_status >= 0) {
+        data_int(data, "detect_wet",   "",                 NULL,         leak_status);
+    }
+    if (leak_status == GOVEE_H5059_LEAK_WET) {
+        data_int(data, "leak_top",     "",                 NULL,         leak_top == GOVEE_H5059_LEAK_FLAG_ACTIVE);
+    }
+    if (leak_status == GOVEE_H5059_LEAK_WET) {
+        data_int(data, "leak_bottom",  "",                 NULL,         leak_bottom == GOVEE_H5059_LEAK_FLAG_ACTIVE);
+    }
+    if (battery_pct >= 0) {
+        data_dbl(data, "battery_ok",   "Battery level",    NULL,         battery_pct * 0.01);
+    }
+    if (battery_pct >= 0) {
+        data_int(data, "battery_pct",  "Battery level",    "%d %%",      battery_pct);
+    }
+    data_str(data, "mic",          "Integrity",        NULL,         "CRC");
     /* clang-format on */
 
     decoder_output_data(decoder, data);
@@ -356,7 +372,7 @@ static char const *const output_fields[] = {
 
 /* Device registration and demod timing profile. */
 r_device const govee_h5059 = {
-        .name        = "Govee Water Leak Detector H5059",
+        .name        = "Govee Water Leak Detector H5059 (-f 912.3M)",
         .modulation  = FSK_PULSE_PCM,
         .short_width = 100,
         .long_width  = 100,

@@ -87,7 +87,7 @@ static int rainpoint_hcs012arf_decode(r_device *decoder, bitbuffer_t *bitbuffer)
         return DECODE_FAIL_MIC;
     }
 
-    int id       = (b[4] << 24) | (b[3] << 16) | (b[2] << 8) | b[1]; // just a guess, little-endian
+    int id       = ((uint32_t)b[4] << 24) | (b[3] << 16) | (b[2] << 8) | b[1]; // just a guess, little-endian
     int flags1   = b[5]; // may contains 1 bit MSB for Rain Gauge
     int bat_low  = (flags1 & 0x02) >> 1;
     //int bat_in   = (flags1 & 0x01); // power up, battery inserted = 1, then always 0
@@ -96,16 +96,15 @@ static int rainpoint_hcs012arf_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     float rain_mm = rain_raw * 1.179f; // 7.5 ml bucket, 9 cm funnel
 
     /* clang-format off */
-    data_t *data = data_make(
-            "model",            "",                 DATA_STRING, "RainPoint-HCS012ARF",
-            "id",               "",                 DATA_INT,    id,     // decimal value reported at Rainpoint application
-            "flags1",           "Flags 1",          DATA_FORMAT, "%02x", DATA_INT,  (flags1 >> 2), // remove battery flags
-            "flags2",           "Flags 2",          DATA_FORMAT, "%02x", DATA_INT,  flags2,
-            "battery_ok",       "Battery",          DATA_INT,    !bat_low,
-            "rain_mm",          "Total rainfall",   DATA_FORMAT, "%.1f mm", DATA_DOUBLE, rain_mm,
-            "rain_counter",     "Rain counter",     DATA_INT,    rain_raw,
-            "mic",              "Integrity",        DATA_STRING, "CHECKSUM",
-            NULL);
+    data_t *data = data_new();
+    data_str(data, "model",            "",                 NULL,         "RainPoint-HCS012ARF");
+    data_int(data, "id",               "",                 NULL,         id); // decimal value reported at Rainpoint application
+    data_int(data, "flags1",           "Flags 1",          "%02x",       (flags1 >> 2)); // remove battery flags
+    data_int(data, "flags2",           "Flags 2",          "%02x",       flags2);
+    data_int(data, "battery_ok",       "Battery",          NULL,         !bat_low);
+    data_dbl(data, "rain_mm",          "Total rainfall",   "%.1f mm",    rain_mm);
+    data_int(data, "rain_counter",     "Rain counter",     NULL,         rain_raw);
+    data_str(data, "mic",              "Integrity",        NULL,         "CHECKSUM");
     /* clang-format on */
 
     decoder_output_data(decoder, data);

@@ -141,11 +141,11 @@ static int orion_endpoint_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     decoder_log_bitrow(decoder, 2, __func__, b, DATA_BITLEN, "Valid MSG");
 
     // uint8_t msg_len   = b[0]; not used
-    uint32_t id            = b[8] << 24 | b[7] << 16 | b[6] << 8 | b[5];
+    uint32_t id            = (uint32_t)b[8] << 24 | b[7] << 16 | b[6] << 8 | b[5];
     uint32_t flags_1       = b[9] << 16 | b[10] << 8 | b[11];
     int leaking            = (b[10] & 0x20) >> 5;
-    uint32_t reading_raw   = b[15] << 24 | b[14] << 16 | b[13] << 8 | b[12];
-    uint32_t daily_raw     = b[19] << 24 | b[18] << 16 | b[17] << 8 | b[16];
+    uint32_t reading_raw   = (uint32_t)b[15] << 24 | b[14] << 16 | b[13] << 8 | b[12];
+    uint32_t daily_raw     = (uint32_t)b[19] << 24 | b[18] << 16 | b[17] << 8 | b[16];
     uint8_t flags_2        = b[20];
 
     // Define Endpoint Model
@@ -188,17 +188,18 @@ static int orion_endpoint_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     }
 
     /* clang-format off */
-    data_t *data = data_make(
-            "model",             "",                    DATA_STRING, "Orion-Endpoint",
-            "id",                "",                    DATA_INT,    id,
-            "endpoint_model",    "Endpoint Model",      DATA_STRING, endpoint_model,
-            "leaking",           "Leaking",             DATA_INT,    leaking,
-            "reading",           "Reading",             DATA_INT,    reading_raw,
-            "daily_reading",     "Daily Reading",       DATA_COND,   daily_raw, DATA_INT, daily_raw,
-            "flags_1",           "Flags-1",             DATA_FORMAT, "%06x",    DATA_INT, flags_1,
-            "flags_2",           "Flags-2",             DATA_FORMAT, "%02x",    DATA_INT, flags_2,
-            "mic",               "Integrity",           DATA_STRING, "CRC",
-            NULL);
+    data_t *data = data_new();
+    data_str(data, "model",             "",                    NULL,         "Orion-Endpoint");
+    data_int(data, "id",                "",                    NULL,         id);
+    data_str(data, "endpoint_model",    "Endpoint Model",      NULL,         endpoint_model);
+    data_int(data, "leaking",           "Leaking",             NULL,         leaking);
+    data_int(data, "reading",           "Reading",             NULL,         reading_raw);
+    if (daily_raw) {
+        data_int(data, "daily_reading",     "Daily Reading",       NULL,         daily_raw);
+    }
+    data_int(data, "flags_1",           "Flags-1",             "%06x",       flags_1);
+    data_int(data, "flags_2",           "Flags-2",             "%02x",       flags_2);
+    data_str(data, "mic",               "Integrity",           NULL,         "CRC");
     /* clang-format on */
 
     decoder_output_data(decoder, data);

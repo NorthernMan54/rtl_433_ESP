@@ -76,17 +76,21 @@ Type-2 is a completely different physical framing from type-1 above: not
 Manchester coded, whitened with a repeating 0xaa (not 0x55), a 16 bit
 length field (not 8 bit), and a data rate 4x faster than type-1's ~28us
 chips -- confirmed against real captures at 7 us/bit. Both types otherwise
-share the same CRC-16/X-25 algorithm and a similar address layout:
+share the same CRC-16/X-25 algorithm and a similar address layout. The sync
+word is f00ff0f0 f00ff00f f0f00ff0 0f0f0ff0, followed by:
 
-    LEN:16h ?:8h SRC:32h DST:32h ?:8h DATA:8h* CHK:16h
+    LEN:16h ?:8h SRC:32h DST:32h NET:8h DATA:8h* CHK:16h
 
 - LEN: number of bytes from this field's own first byte through the last
   DATA byte, i.e. total on-wire bytes = LEN + 2 (the trailing CHK is not
   counted, unlike type-1's self-inclusive LEN)
-- SRC, DST: same meaning and top-bit mesh convention as type-1
+- SRC, DST: same meaning as type-1, top bit set marks a collector
+- NET: network prefix. id and dst are reported as NET-ADDRESS, the "LAN ID"
+  format printed on the meter (issue #3650, \@greyltc, \@rpwjanzen)
 - DATA byte 4 (i.e. absolute offset 16) selects a message class in plain
   meter reports (SRC top bit clear): 0x56 = AES-ECB encrypted body (a
-  per-meter key, not recoverable here -- reported as data_raw), 0x57 and
+  per-meter key, not recoverable here -- reported as data_raw) or, on
+  networks without encryption, cleartext like the meter reading, 0x57 and
   0x7f = cleartext neighbour tables (issue #3618). Mesh/collector frames
   (SRC top bit set) don't use this byte the same way and are not further
   decoded, same as type-1
@@ -107,10 +111,22 @@ share the same CRC-16/X-25 algorithm and a similar address layout:
 - CHK: same CRC-16/X-25 as type-1, but covering LEN through the last DATA
   byte using the *16 bit* LEN value (i.e. bytes[0:LEN], not LEN+2)
 
-No cmd 0x23/0xce usage (kWh reading) frame has ever been observed on this
-type-2 path across ~900 captures/~30 meters/4 days -- on this deployment
-all usage traffic appears to go out AES-encrypted, so there is no cleartext
-type-2 counterpart to type-1's speculative reading_kWh field.
+Cleartext meter reading (command 0x23), starting at offset 22:
+
+    LEN:8h ?:8h CMD:8h CTR:8h ?:24h TLEN:8h TYPE:8h YMDHMS:48h ?:8h IMPORT:32h EXPORT:32h IMPORT:32h EXPORT:32h ...
+
+- LEN, TLEN: number of bytes that follow, both run to the end of the frame
+- TYPE: 0x12 for meter readings, 0xff if empty
+- YMDHMS: meter clock, one byte each, seems to ignore daylight saving time
+- IMPORT, EXPORT: energy in Wh, little-endian. Both are sent twice, the
+  copies were equal in all of ~1000 messages
+
+LEN=187 frames have the same block without the command in front (TLEN is at
+offset 22). These are stored readings, some of them years old, and are only
+reported as data_raw.
+
+Some networks encrypt all usage data, no reading was seen in ~900 captures
+from ~30 meters in issue #3618.
 */
 
 #define ELSTER_MIN_LEN 9   // at least LEN FLAG SRC(4) DST(4)
@@ -225,20 +241,31 @@ static int elster_power_meter_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     }
 
     /* clang-format off */
-    data_t *data = data_make(
-            "model",        "",             DATA_STRING, "Elster-PowerMeter",
-            "id",           "Meter ID",     DATA_STRING, src_str,
-            "dst",          "Collector ID (LAN ID)", DATA_STRING, dst_str,
-            "flags",        "Flags",        DATA_FORMAT, "%02x", DATA_INT, flags,
-            "frame_type",   "Frame Type",   DATA_COND, is_beacon,   DATA_STRING, "beacon",
-            "ctr",          "Counter",      DATA_COND, has_hourly,  DATA_INT, ctr,
-            "cur_hour",     "Current Hour", DATA_COND, has_hourly,  DATA_INT, cur_hour,
-            "last_hour",    "Last Hour",    DATA_COND, has_hourly,  DATA_INT, last_hour,
-            "hourly_kWh",   "Hourly",       DATA_COND, has_hourly,  DATA_STRING, hourly_str,
-            "reading_kWh",  "Reading",      DATA_COND, has_reading, DATA_FORMAT, "%.0f kWh", DATA_DOUBLE, (double)meter_kwh,
-            "data_raw",     "Undecoded data", DATA_STRING, data_raw,
-            "mic",          "Integrity",    DATA_STRING, "CRC",
-            NULL);
+    data_t *data = data_new();
+    data_str(data, "model",        "",             NULL,         "Elster-PowerMeter");
+    data_str(data, "id",           "Meter ID",     NULL,         src_str);
+    data_str(data, "dst",          "Collector ID (LAN ID)", NULL,         dst_str);
+    data_int(data, "flags",        "Flags",        "%02x",       flags);
+    if (is_beacon) {
+        data_str(data, "frame_type",   "Frame Type",   NULL,         "beacon");
+    }
+    if (has_hourly) {
+        data_int(data, "ctr",          "Counter",      NULL,         ctr);
+    }
+    if (has_hourly) {
+        data_int(data, "cur_hour",     "Current Hour", NULL,         cur_hour);
+    }
+    if (has_hourly) {
+        data_int(data, "last_hour",    "Last Hour",    NULL,         last_hour);
+    }
+    if (has_hourly) {
+        data_str(data, "hourly_kWh",   "Hourly",       NULL,         hourly_str);
+    }
+    if (has_reading) {
+        data_dbl(data, "reading_kWh",  "Reading",      "%.0f kWh",   (double)meter_kwh);
+    }
+    data_str(data, "data_raw",     "Undecoded data", NULL,         data_raw);
+    data_str(data, "mic",          "Integrity",    NULL,         "CRC");
     /* clang-format on */
 
     decoder_output_data(decoder, data);
@@ -271,7 +298,7 @@ r_device const elster_power_meter = {
         .fields      = output_fields,
 };
 
-#define ELSTER2_MIN_LEN 12  // at least LEN(2) ?(1) SRC(4) DST(4) ?(1)
+#define ELSTER2_MIN_LEN 12  // at least LEN(2) ?(1) SRC(4) DST(4) NET(1)
 #define ELSTER2_MAX_LEN 200 // sanity bound; longest confirmed real frame is a
                             // 189-byte neighbour table (issue #3618)
 #define ELSTER2_NBR_MAX 8   // sanity bound on the neighbour-table record count
@@ -290,49 +317,44 @@ static int elster_power_meter2_decode(r_device *decoder, bitbuffer_t *bitbuffer)
         return DECODE_ABORT_LENGTH;
     }
 
-    uint8_t const *row = bitbuffer->bb[0];
-    uint8_t buf[ELSTER2_MAX_LEN + 2];
-    int found_pos = -1;
-    int len       = 0;
+    // Second half of the sync word, the last 32 bits also occur in the preamble
+    uint8_t const sync[] = {0xf0, 0xf0, 0x0f, 0xf0, 0x0f, 0x0f, 0x0f, 0xf0};
 
-    for (int pos = 0; pos + (ELSTER2_MIN_LEN + 2) * 8 <= row_bits; ++pos) {
-        int len_hi = bitrow_get_byte(row, pos) ^ 0xaa;
-        int len_lo = bitrow_get_byte(row, pos + 8) ^ 0xaa;
-        int cand_len = (len_hi << 8) | len_lo;
-        if (cand_len < ELSTER2_MIN_LEN || cand_len > ELSTER2_MAX_LEN) {
-            continue;
-        }
-        if (pos + (cand_len + 2) * 8 > row_bits) {
-            continue;
-        }
-
-        for (int i = 0; i < cand_len + 2; ++i) {
-            buf[i] = bitrow_get_byte(row, pos + i * 8) ^ 0xaa;
-        }
-
-        // CRC covers the 16 bit LEN value itself (bytes[0:len]), not len+2
-        uint16_t chk      = crc16lsb(buf, cand_len, 0x8408, 0xffff) ^ 0xffff;
-        uint16_t chk_recv = buf[cand_len] | (buf[cand_len + 1] << 8);
-        if (chk == chk_recv) {
-            found_pos = pos;
-            len       = cand_len;
-            break;
-        }
+    unsigned pos = bitbuffer_search(bitbuffer, 0, 0, sync, sizeof(sync) * 8) + sizeof(sync) * 8;
+    if (pos + (ELSTER2_MIN_LEN + 2) * 8 > (unsigned)row_bits) {
+        return DECODE_ABORT_EARLY;
     }
 
-    if (found_pos < 0) {
+    uint8_t buf[ELSTER2_MAX_LEN + 2] = {0};
+    bitbuffer_extract_bytes(bitbuffer, 0, pos, buf, 16);
+
+    int len = ((buf[0] << 8) | buf[1]) ^ 0xaaaa;
+    if (len < ELSTER2_MIN_LEN || len > ELSTER2_MAX_LEN || pos + (len + 2) * 8 > (unsigned)row_bits) {
+        return DECODE_ABORT_LENGTH;
+    }
+
+    bitbuffer_extract_bytes(bitbuffer, 0, pos, buf, (len + 2) * 8);
+    for (int i = 0; i < len + 2; ++i) {
+        buf[i] ^= 0xaa;
+    }
+
+    // CRC covers the 16 bit LEN value itself (bytes[0:len]), not len+2
+    uint16_t chk      = crc16lsb(buf, len, 0x8408, 0xffff) ^ 0xffff;
+    uint16_t chk_recv = buf[len] | (buf[len + 1] << 8);
+    if (chk != chk_recv) {
         decoder_log(decoder, 2, __func__, "CRC fail");
         return DECODE_FAIL_MIC;
     }
 
-    // buf[0:2]=LEN, buf[2]=const, buf[3:7]=SRC, buf[7:11]=DST, buf[11]=const (0x09)
+    // buf[0:2]=LEN, buf[2]=const, buf[3:7]=SRC, buf[7:11]=DST, buf[11]=NET
     uint32_t src = ((uint32_t)buf[3] << 24) | (buf[4] << 16) | (buf[5] << 8) | buf[6];
     uint32_t dst = ((uint32_t)buf[7] << 24) | (buf[8] << 16) | (buf[9] << 8) | buf[10];
 
-    char src_str[11];
-    char dst_str[11];
-    snprintf(src_str, sizeof(src_str), "%u", src);
-    snprintf(dst_str, sizeof(dst_str), "%u", dst);
+    // Same format as the LAN ID printed on the meter, without the collector bit
+    char src_str[15];
+    char dst_str[15];
+    snprintf(src_str, sizeof(src_str), "%u-%010u", buf[11], src & 0x7fffffff);
+    snprintf(dst_str, sizeof(dst_str), "%u-%010u", buf[11], dst & 0x7fffffff);
 
     int is_mesh = (src & 0x80000000) != 0;
     int msg     = -1;
@@ -359,13 +381,23 @@ static int elster_power_meter2_decode(r_device *decoder, bitbuffer_t *bitbuffer)
         }
     }
 
-    // Raw DATA region (after LEN/?/SRC/DST/?, before the CRC).
-    char data_raw[2 * (ELSTER2_MAX_LEN - 12) + 1];
-    data_raw[0]  = '\0';
-    int data_len = len - 12;
-    for (int i = 0; i < data_len; ++i) {
-        snprintf(&data_raw[i * 2], 3, "%02x", buf[12 + i]);
+    // Meter reading, both lengths have to match the frame length
+    int has_reading  = 0;
+    float import_kwh = 0.0f;
+    float export_kwh = 0.0f;
+    char timestamp[25] = "";
+    if (!is_mesh && len >= 54 && buf[22] + 23 == len && buf[24] == 0x23
+            && buf[29] + 30 == len && buf[30] == 0x12) {
+        has_reading = 1;
+        snprintf(timestamp, sizeof(timestamp), "%04d-%02d-%02dT%02d:%02d:%02d",
+                2000 + buf[31], buf[32], buf[33], buf[34], buf[35], buf[36]);
+        import_kwh = (((uint32_t)buf[41] << 24) | (buf[40] << 16) | (buf[39] << 8) | buf[38]) * 0.001;
+        export_kwh = (((uint32_t)buf[45] << 24) | (buf[44] << 16) | (buf[43] << 8) | buf[42]) * 0.001;
     }
+
+    // The whole message without the CRC
+    char data_raw[2 * ELSTER2_MAX_LEN + 1];
+    bitrow_snprint(buf, len * 8, data_raw, sizeof(data_raw));
 
     char msg_str[3] = "";
     if (msg >= 0) {
@@ -373,16 +405,28 @@ static int elster_power_meter2_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     }
 
     /* clang-format off */
-    data_t *data = data_make(
-            "model",    "",                      DATA_STRING, "Elster-PowerMeter2",
-            "id",       "Meter ID",              DATA_STRING, src_str,
-            "dst",      "Collector ID (LAN ID)", DATA_STRING, dst_str,
-            "mesh",     "Mesh Frame",            DATA_INT,    is_mesh,
-            "msg",      "Message Class",         DATA_COND, msg >= 0, DATA_STRING, msg_str,
-            "nbr_ids",  "Neighbour IDs",         DATA_COND, nbr_ids[0] != '\0', DATA_STRING, nbr_ids,
-            "data_raw", "Undecoded data",        DATA_STRING, data_raw,
-            "mic",      "Integrity",             DATA_STRING, "CRC",
-            NULL);
+    data_t *data = data_new();
+    data_str(data, "model",    "",                      NULL,         "Elster-PowerMeter2");
+    data_str(data, "id",       "Meter ID",              NULL,         src_str);
+    data_str(data, "dst",      "Destination ID",        NULL,         dst_str);
+    data_int(data, "mesh",     "Mesh Frame",            NULL,         is_mesh);
+    if (msg >= 0) {
+        data_str(data, "msg",      "Message Class",         NULL,         msg_str);
+    }
+    if (nbr_ids[0] != '\0') {
+        data_str(data, "nbr_ids",  "Neighbour IDs",         NULL,         nbr_ids);
+    }
+    if (has_reading) {
+        data_str(data, "timestamp", "Timestamp",            NULL,         timestamp);
+    }
+    if (has_reading) {
+        data_dbl(data, "energy_import_kWh", "Import Energy", "%.3f kWh",   (double)import_kwh);
+    }
+    if (has_reading) {
+        data_dbl(data, "energy_export_kWh", "Export Energy", "%.3f kWh",   (double)export_kwh);
+    }
+    data_str(data, "data_raw", "Raw data",              NULL,         data_raw);
+    data_str(data, "mic",      "Integrity",             NULL,         "CRC");
     /* clang-format on */
 
     decoder_output_data(decoder, data);
@@ -396,6 +440,9 @@ static char const *const output_fields2[] = {
         "mesh",
         "msg",
         "nbr_ids",
+        "timestamp",
+        "energy_import_kWh",
+        "energy_export_kWh",
         "data_raw",
         "mic",
         NULL,

@@ -4,7 +4,6 @@ compat_time.h
 decoder.h
 decoder_util.h
 fatal.h
-list.h
 logger.h
 optparse.h
 output_log.h

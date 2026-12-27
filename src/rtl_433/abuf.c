@@ -56,10 +56,11 @@ int abuf_printf(abuf_t *buf, _Printf_format_string_ char const *restrict format,
     va_list ap;
     va_start(ap, format);
 
+    size_t avail = buf->left;
     int n = vsnprintf(buf->tail, buf->left, format, ap);
 
-    if (n > 0) {
-        size_t len = (size_t)n < buf->left ? (size_t)n : buf->left;
+    if (n > 0 && avail > 0) {
+        size_t len = (size_t)n < avail ? (size_t)n : avail - 1;
         buf->tail += len;
         buf->left -= len;
     }

@@ -32,8 +32,10 @@
     DECL(arexx_ml)                        \
     DECL(astrostart_2000)                 \
     DECL(atech_ws308)                     \
+    DECL(atlantic_hp270)                  \
     DECL(audiovox_pro_oe3b)               \
     DECL(auriol_4ld5661)                  \
+    DECL(auriol_4ld6654)                  \
     DECL(auriol_aft77b2)                  \
     DECL(auriol_afw2a1)                   \
     DECL(auriol_ahfl)                     \
@@ -43,6 +45,7 @@
     DECL(orion_endpoint_2020)             \
     DECL(badger_orion)                    \
     DECL(baldr_hcs528arf)                 \
+    DECL(baldr_hcs706)                    \
     DECL(baldr_rain)                      \
     DECL(baldr_therm)                     \
     DECL(baylan_um1)                      \
@@ -61,6 +64,8 @@
     DECL(bt_rain)                         \
     DECL(burnhardbbq)                     \
     DECL(calibeur_RF104)                  \
+    DECL(came_twee)                       \
+    DECL(came_atomo)                      \
     DECL(cardin)                          \
     DECL(cavius)                          \
     DECL(cavius_door)                     \
@@ -82,11 +87,14 @@
     DECL(ctt_life_power_hybrid)           \
     DECL(current_cost)                    \
     DECL(danfoss_CFR)                     \
+    DECL(davis_vantage)                   \
+    DECL(davis_vp1)                       \
     DECL(deltadore_x3d)                   \
     DECL(dickert_pwm)                     \
     DECL(digitech_xc0324)                 \
     DECL(directv)                         \
     DECL(dish_remote_6_3)                 \
+    DECL(ditec_gol4)                      \
     DECL(dsc_security)                    \
     DECL(dsc_security_ws4945)             \
     DECL(eberle_instat868r1)              \
@@ -94,6 +102,7 @@
     DECL(ecodhome)                        \
     DECL(ecoeye)                          \
     DECL(ecowitt)                         \
+    DECL(ecowitt_lds01)                   \
     DECL(efergy_e2_classic)               \
     DECL(efergy_optical)                  \
     DECL(eurochron_efth800)               \
@@ -135,9 +144,11 @@
     DECL(fineoffset_wh52)                 \
     DECL(fineoffset_wh55)                 \
     DECL(fineoffset_wn34)                 \
+    DECL(fineoffset_wn35)                 \
     DECL(fineoffset_ws80)                 \
     DECL(fineoffset_ws85)                 \
     DECL(fineoffset_ws90)                 \
+    DECL(firstalert_onelink)              \
     DECL(florabest)                       \
     DECL(flowis)                          \
     DECL(fordremote)                      \
@@ -171,6 +182,7 @@
     DECL(hanwell_ml4000)                  \
     DECL(hcs200)                          \
     DECL(hcs200_fsk)                      \
+    DECL(jarolift)                        \
     DECL(hcs361_txwak_0_bsel_0)           \
     DECL(hcs361_txwak_0_bsel_1)           \
     DECL(hcs361_txwak_1_bsel_0)           \
@@ -178,7 +190,9 @@
     DECL(hcs361_vpwm_1_bsel_0)            \
     DECL(hcs361_vpwm_1_bsel_1)            \
     DECL(hcs362_pwm)                      \
+    DECL(hcs362_pwm_slow)                 \
     DECL(hcs362_mc)                       \
+    DECL(heatmiser_prtw)                  \
     DECL(hideki_ts04)                     \
     DECL(hollarm)                         \
     DECL(holman_ws5029pcm)                \
@@ -190,6 +204,7 @@
     DECL(honeywell_cm921)                 \
     DECL(honeywell_wdb)                   \
     DECL(honeywell_wdb_fsk)               \
+    DECL(hormann_bisecur)                 \
     DECL(ht680)                           \
     DECL(ibis_beacon)                     \
     DECL(ido)                             \
@@ -200,11 +215,13 @@
     DECL(insteon)                         \
     DECL(interlogix)                      \
     DECL(intertechno)                     \
+    DECL(ismartalarm)                     \
     DECL(jasco)                           \
     DECL(kedsum)                          \
     DECL(kerui)                           \
     DECL(kidde_smoke)                     \
     DECL(kinggates_stylo4k)               \
+    DECL(kingheight_5107)                 \
     DECL(klimalogg)                       \
     DECL(lacrossetx)                      \
     DECL(lacrosse_breezepro)              \
@@ -217,6 +234,7 @@
     DECL(lacrosse_tx34)                   \
     DECL(lacrosse_tx29)                   \
     DECL(lacrosse_tx35)                   \
+    DECL(lacrosse_tx63)                   \
     DECL(lacrosse_wr1)                    \
     DECL(lacrosse_ws6868_tx232th)         \
     DECL(lacrosse_ws6868_tx231rw)         \
@@ -230,6 +248,7 @@
     DECL(m_bus_mode_f)                    \
     DECL(radian)                          \
     DECL(malibu_surfband)                 \
+    DECL(marantec)                        \
     DECL(markisol)                        \
     DECL(marlec_solar)                    \
     DECL(martec_mplcd)                    \
@@ -251,6 +270,7 @@
     DECL(nexa)                            \
     DECL(nexus)                           \
     DECL(nexus_sauna)                     \
+    DECL(nexus_ts808x)                    \
     DECL(nice_flor_s)                     \
     DECL(nidec_car_remote)                \
     DECL(norgo)                           \
@@ -271,6 +291,7 @@
     DECL(paradox_magellan)                \
     DECL(philips_aj3650)                  \
     DECL(philips_aj7010)                  \
+    DECL(phoenix_v2)                      \
     DECL(power_smart)                     \
     DECL(proflame2)                       \
     DECL(prologue)                        \
@@ -282,6 +303,7 @@
     DECL(rainpoint)                       \
     DECL(rainpoint_hcs012arf)             \
     DECL(regency_fan)                     \
+    DECL(renault_keyfob)                  \
     DECL(revolt_nc5462)                   \
     DECL(revolt_zx7717)                   \
     DECL(rfm69_lowpowerlab_moteino)       \
@@ -296,6 +318,7 @@
     DECL(s3318p)                          \
     DECL(sainlogic_sa8)                   \
     DECL(schou_72543_rain)                \
+    DECL(tfa_303252)                      \
     DECL(schraeder)                       \
     DECL(schrader_EG53MA4)                \
     DECL(schrader_SMD3MA4)                \
@@ -318,6 +341,7 @@
     DECL(springfield)                     \
     DECL(srsmith_pool_srs_2c_tx)          \
     DECL(steelmate)                       \
+    DECL(telco_remote)                    \
     DECL(telldus_ft0385r)                 \
     DECL(tfa_14_1504_v2)                  \
     DECL(tfa_303196)                      \
@@ -328,6 +352,7 @@
     DECL(tfa_marbella)                    \
     DECL(tfa_pool_thermometer)            \
     DECL(tfa_twin_plus_303049)            \
+    DECL(tfa_weatherhub)                  \
     DECL(thermopro_tp11)                  \
     DECL(thermopro_tp12)                  \
     DECL(thermopro_tp211b)                \
@@ -345,6 +370,7 @@
     DECL(tpms_ave)                        \
     DECL(tpms_bmw)                        \
     DECL(tpms_bmwg3)                      \
+    DECL(tpms_careud)                     \
     DECL(tpms_citroen)                    \
     DECL(tpms_eezrv)                      \
     DECL(tpms_elantra2012)                \
@@ -366,6 +392,7 @@
     DECL(tpms_porsche)                    \
     DECL(tpms_renault)                    \
     DECL(tpms_renault_0435r)              \
+    DECL(tpms_schrader_fsk)               \
     DECL(tpms_schrader_motorcycle)        \
     DECL(tpms_sefis_m3)                   \
     DECL(tpms_smartire)                   \
@@ -374,15 +401,18 @@
     DECL(tpms_trw_ook)                    \
     DECL(tpms_trw_fsk)                    \
     DECL(tpms_tyreguard400)               \
+    DECL(tpms_zeepin)                     \
     DECL(tr_502msv)                       \
     DECL(ts_ft002)                        \
     DECL(ttx201)                          \
     DECL(twogig_key2e)                    \
     DECL(typhur_sync_gold)                \
+    DECL(thermomaven_wtp)                 \
     DECL(universalfanctrl)                \
     DECL(vaillant_vrt340f)                \
     DECL(vauno_en8822c)                   \
     DECL(vevor_7in1)                      \
+    DECL(vion_c6500)                      \
     DECL(visonic_powercode)               \
     DECL(vivint)                          \
     DECL(wallarge_cltx001)                \
@@ -390,6 +420,7 @@
     DECL(watts_thermostat)                \
     DECL(watts_vision)                    \
     DECL(watts_wfht_rf)                   \
+    DECL(wattsclever)                     \
     DECL(waveman)                         \
     DECL(wec2103)                         \
     DECL(wg_pb12v1)                       \
@@ -401,8 +432,8 @@
     DECL(x10_sec)                         \
     DECL(yale_hsa)                        \
     /* Add new decoders here. */
-#  define NUMOF_OOK_DEVICES 233
-#  define NUMOF_FSK_DEVICES 157
+#  define NUMOF_OOK_DEVICES 249
+#  define NUMOF_FSK_DEVICES 170
 /* Add new decoders here. */
 #else
 /**

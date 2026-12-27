@@ -30,13 +30,15 @@ E-ITN 30:
 
 Flex decoder:
 
-    rtl_433 -X "n=Apator_eitn30,m=FSK_PCM,s=25,l=25,r=5000, preamble=aaaa699a"
+    rtl_433 -X "n=Apator_eitn30,m=FSK_PCM,s=26,l=26,r=5000, preamble=aaaa699a"
 
     Sample   ee c2 5e db 8e 00 3d 15 84 ca df 36 78 f9 30 c1 f7 bd c6 ec
     Sample   ee c2 5e db 8e 00 3d 15 84 ca df 34 78 f9 30 0a 82 bd f5 57
     Sample   ee c2 5e db 8e 00 3d 15 84 ca 5f 32 78 f9 30 c5 eb bd 89 cd
     Sample   ee c2 5e db 8e 00 3d 15 84 ca 5f f8 78 fc 30 85 ef bd 53 f5
     Sample   ee c2 5e db 8e 00 3d 15 84 ca 1f fc 78 fc 30 64 8c bd 91 bc
+
+    The last bit of the first sample was received wrong, it should end with ed (unwhitened eb 35).
 
     UnWhiten 11 23 43 41 63 85 0e 31 6e b0 0d 0f 08 6e 67 cb a3 c0 eb 34
     UnWhiten 11 23 43 41 63 85 0e 31 6e b0 0d 0d 08 6e 67 00 d6 c0 d8 8f
@@ -173,7 +175,7 @@ static int apator_metra_eitn30_decode(r_device *decoder, bitbuffer_t *bitbuffer)
 
     decoder_log_bitrow(decoder, 1, __func__, p, 8 * (len), "MSG Decoded");
 
-    uint32_t id      = (p[3] << 24 | p[2] << 16 | p[1] << 8 | p[0]) ^ 0x38000000;
+    uint32_t id      = ((uint32_t)p[3] << 24 | p[2] << 16 | p[1] << 8 | p[0]) & 0x01ffffff;
 
     uint16_t current = p[11] << 8 | p[10];
     uint16_t last_yr = p[5]  << 8 | p[4];
@@ -186,15 +188,14 @@ static int apator_metra_eitn30_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     sprintf(date_str, "%04d-%02d-%02d", 2000 + year, month, day);
 
     /* clang-format off */
-    data_t *data = data_make(
-        "model",           "",                         DATA_STRING, "ApatorMetra-EITN30",
-        "id",              "ID",                       DATA_FORMAT, "%09d",  DATA_INT,    id,
-        "len",             "Frame length",             DATA_INT,    len,
-        "current_heating", "Current Heating",          DATA_INT,    current,
-        "last_yr_heating", "Last Year Heating",        DATA_INT,    last_yr,
-        "date",            "Date",                     DATA_STRING, date_str,
-        "mic",             "Integrity",                DATA_STRING, "CRC",
-        NULL);
+    data_t *data = data_new();
+    data_str(data, "model",           "",                         NULL,         "ApatorMetra-EITN30");
+    data_int(data, "id",              "ID",                       "%09d",       id);
+    data_int(data, "len",             "Frame length",             NULL,         len);
+    data_int(data, "current_heating", "Current Heating",          NULL,         current);
+    data_int(data, "last_yr_heating", "Last Year Heating",        NULL,         last_yr);
+    data_str(data, "date",            "Date",                     NULL,         date_str);
+    data_str(data, "mic",             "Integrity",                NULL,         "CRC");
     /* clang-format on */
 
     decoder_output_data(decoder, data);
@@ -215,8 +216,8 @@ static char const *const output_fields[] = {
 r_device const apator_metra_eitn30 = {
     .name        = "Apator Metra E-ITN 30 heat cost allocator",
     .modulation  = FSK_PULSE_PCM,
-    .short_width = 25,
-    .long_width  = 25,
+    .short_width = 26, // 38.4 kBd
+    .long_width  = 26,
     .reset_limit = 5000,
     .decode_fn   = &apator_metra_eitn30_decode,
     .fields      = output_fields,

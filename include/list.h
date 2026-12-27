@@ -23,6 +23,15 @@ typedef struct list {
 
 typedef void (*list_elem_free_fn)(void *);
 
+// rtl_433_ESP: the ESP-IDF Bluetooth library (libbt.a) also exports list_remove()
+// and list_clear(), so prefix these at link level to avoid duplicate symbols.
+#define list_ensure_size  rtl_433_list_ensure_size
+#define list_push         rtl_433_list_push
+#define list_push_all     rtl_433_list_push_all
+#define list_remove       rtl_433_list_remove
+#define list_clear        rtl_433_list_clear
+#define list_free_elems   rtl_433_list_free_elems
+
 /// Alloc elems if needed and ensure the list has room for at least min_size elements.
 void list_ensure_size(list_t *list, size_t min_size);
 

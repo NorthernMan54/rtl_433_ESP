@@ -12,6 +12,10 @@ For a refresh:
 2. Run the device update tooling from `tools` in a clean branch.
 3. Reapply or review every local adaptation rather than treating copied files
    as an opaque vendor dump.
+   Upstream decoders build their output from `data_new()`, whose head element has
+   a NULL `key`: any local loop over `data_t` must skip it. OOK decoders that put
+   more than one `bitbuffer_t` (over 6 KB each) on the stack overflow the decoder
+   task and belong in the exclusion list of `update_rtl_433_devices.sh`.
 4. Run `python3 tools/check_decoder_registry.py --check`.
 5. Run the host tests and the full PlatformIO build matrix.
 6. Record the upstream commit and refresh date in the README.
