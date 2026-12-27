@@ -10,6 +10,48 @@
     (at your option) any later version.
 */
 
+/*
+rtl_433_ESP: why this copy of the decoder is in contrib
+
+This is upstream's src/devices/vivint.c from rtl_433 commit cb596cbd (2026-12-27)
+plus build options that only exist in rtl_433_ESP:
+
+    '-DVIVINT_SEEDS="0019-0507610=05c9,0019-0507743=dda9"'
+    '-DOUTPUT_VIVINT_DECODE=0'
+    '-DVIVINT_MAX_SENSORS=32'
+    '-DVIVINT_CACHED_COUNTERS=8'
+    '-DVIVINT_SEED_DATA_REQUIRED=6'
+
+- VIVINT_SEEDS: upstream takes known seeds from the command line (-R 342:...).
+  The ESP32 has no command line, so they have to be set at build time. Without
+  them each sensor needs 6 or more messages after every restart before its
+  events can be decrypted, as found seeds are not stored.
+- OUTPUT_VIVINT_DECODE: upstream only logs a found seed with -vv. Here it is
+  added to the output, so the user can copy it to VIVINT_SEEDS, together with
+  the progress of the seed search. 0 omits these fields and `decode_status`.
+- The others set the memory use and the confidence of the seed search.
+
+The options were first added to src/rtl_433/devices/vivint.c (v0.6.0) and were
+lost in v0.7.0, because tools/update_rtl_433_devices.sh replaces that directory
+with the upstream files. Files in contrib are copied over the upstream ones, so
+they survive. Do not edit the copy in src/rtl_433/devices.
+
+Merging a newer upstream version. This copy hides upstream changes, so check on
+every refresh, from the top directory:
+
+    git -C rtl_433 log cb596cbd..HEAD -- src/devices/vivint.c
+
+If there are any:
+1. List the local changes, each is marked with "rtl_433_ESP":
+       git -C rtl_433 show cb596cbd:src/devices/vivint.c | diff -u - contrib/vivint.c
+2. Copy the new upstream file here and apply the local changes again.
+3. Update the commit in this comment (3 places) and run
+   tools/update_rtl_433_devices.sh again.
+
+This file can be removed once upstream reports the seed in its output and
+VIVINT_SEEDS is passed to the decoder in another way.
+*/
+
 #include "decoder.h"
 
 #include <stdio.h>
@@ -86,9 +128,26 @@ See https://github.com/merbanan/rtl_433/issues/1504
 */
 
 #define VIVINT_MSG_BIT_LEN   80
-#define VIVINT_MAX_SENSORS   32
-#define VIVINT_MIN_SAMPLES   6
-#define VIVINT_MAX_SAMPLES   8
+
+// rtl_433_ESP: build options, upstream has fixed values for these
+#ifndef OUTPUT_VIVINT_DECODE
+#define OUTPUT_VIVINT_DECODE 1
+#endif
+#ifndef VIVINT_MAX_SENSORS
+#define VIVINT_MAX_SENSORS 32
+#endif
+#ifndef VIVINT_SEED_DATA_REQUIRED
+#define VIVINT_SEED_DATA_REQUIRED 6
+#endif
+#ifndef VIVINT_CACHED_COUNTERS
+#define VIVINT_CACHED_COUNTERS 8
+#endif
+#if VIVINT_SEED_DATA_REQUIRED > VIVINT_CACHED_COUNTERS
+#error "VIVINT_SEED_DATA_REQUIRED must not exceed VIVINT_CACHED_COUNTERS"
+#endif
+
+#define VIVINT_MIN_SAMPLES   VIVINT_SEED_DATA_REQUIRED
+#define VIVINT_MAX_SAMPLES   VIVINT_CACHED_COUNTERS
 #define VIVINT_MAX_AUTH_FAIL 4
 #define VIVINT_FIRST_COUNTER 24
 #define VIVINT_LAST_COUNTER  0xfff7
@@ -116,6 +175,7 @@ typedef struct {
     int auth_failed;    // messages in a row that did not fit the seed
     unsigned last_used; // for replacing the least recently used sensor
     unsigned num_samples;
+    int seed_matches;   // rtl_433_ESP: possible seeds in the last search, -1 if there was none
     uint16_t counters[VIVINT_MAX_SAMPLES];
     uint8_t auth[VIVINT_MAX_SAMPLES];
 } vivint_sensor_t;
@@ -267,8 +327,9 @@ static vivint_sensor_t *vivint_get_sensor(vivint_ctx_t *ctx, uint32_t id)
     }
     if (s) {
         memset(s, 0, sizeof(*s));
-        s->id        = id;
-        s->last_used = ++ctx->tick;
+        s->id           = id;
+        s->seed_matches = -1; // rtl_433_ESP
+        s->last_used    = ++ctx->tick;
     }
     return s;
 }
@@ -288,7 +349,8 @@ static void vivint_collect(r_device *decoder, vivint_sensor_t *s, char const *id
         return;
     }
 
-    int matches = vivint_find_seed(s);
+    int matches     = vivint_find_seed(s);
+    s->seed_matches = matches; // rtl_433_ESP
     decoder_logf(decoder, 1, __func__, "%s: %d possible seeds with %u messages", id_str, matches, s->num_samples);
     if (matches == 1) {
         s->has_seed    = 1;
@@ -301,10 +363,12 @@ static void vivint_collect(r_device *decoder, vivint_sensor_t *s, char const *id
     }
 }
 
-/* Decrypts the flags, returns the decode status */
-static char const *vivint_decrypt(r_device *decoder, uint32_t id, char const *id_str, uint16_t counter, uint8_t auth, int *flags)
+/* Decrypts the flags, returns the decode status
+   rtl_433_ESP: also returns the sensor, to output its seed or the search progress */
+static char const *vivint_decrypt(r_device *decoder, uint32_t id, char const *id_str, uint16_t counter, uint8_t auth, int *flags, vivint_sensor_t **sensor)
 {
     vivint_sensor_t *s = vivint_get_sensor(decoder_user_data(decoder), id);
+    *sensor            = s;
     if (!s) {
         return "collecting_seed";
     }
@@ -353,6 +417,12 @@ static r_device *vivint_create(char const *args)
     }
 
     vivint_ctx_t *ctx = decoder_user_data(dev);
+#ifdef VIVINT_SEEDS
+    // rtl_433_ESP: there is no command line, use the compile-time list if there is no argument
+    if (!args || !*args) {
+        args = VIVINT_SEEDS;
+    }
+#endif
     if (!args || !*args) {
         return dev;
     }
@@ -475,11 +545,12 @@ static int vivint_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     int is_encrypted   = is_event && msg_type != 0x71 && !(flags & VIVINT_FLAG_UNENCRYPTED);
     int has_flags      = is_event && msg_type == 0x71;
     char const *status = "unencrypted";
+    vivint_sensor_t *sensor = NULL; // rtl_433_ESP
     if (is_encrypted) {
         if (counter > VIVINT_LAST_COUNTER) {
             return DECODE_FAIL_SANITY;
         }
-        status    = vivint_decrypt(decoder, id, id_str, (uint16_t)counter, b[8] >> 4, &flags);
+        status    = vivint_decrypt(decoder, id, id_str, (uint16_t)counter, b[8] >> 4, &flags, &sensor);
         has_flags = !strcmp(status, "decoded");
     }
 
@@ -502,6 +573,16 @@ static int vivint_decode(r_device *decoder, bitbuffer_t *bitbuffer)
         }
     }
 
+    // rtl_433_ESP: seed as text for the output
+#if OUTPUT_VIVINT_DECODE
+    char seed_str[5] = {0};
+    if (sensor && sensor->has_seed) {
+        snprintf(seed_str, sizeof(seed_str), "%04x", sensor->seed);
+    }
+#else
+    (void)sensor;
+#endif
+
     char payload[VIVINT_MSG_BIT_LEN / 4 + 1];
     bitrow_snprint(b, VIVINT_MSG_BIT_LEN, payload, sizeof(payload));
 
@@ -523,9 +604,21 @@ static int vivint_decode(r_device *decoder, bitbuffer_t *bitbuffer)
     if (is_encrypted) {
         data_int(data, "counter",       "",              "%04x",       counter);
     }
+#if OUTPUT_VIVINT_DECODE // rtl_433_ESP: upstream only has decode_status, always
     if (is_event) {
         data_str(data, "decode_status", "Decode Status", NULL,         status);
     }
+    if (*seed_str) {
+        data_str(data, "seed",          "",              NULL,         seed_str);
+    }
+    if (sensor && !sensor->has_seed) {
+        data_int(data, "seed_data_count", "Seed samples collected", NULL, sensor->num_samples);
+        data_int(data, "seed_data_required", "Seed samples required", NULL, VIVINT_SEED_DATA_REQUIRED);
+        if (sensor->seed_matches >= 0) {
+            data_int(data, "seed_candidate_count", "Seed candidates", NULL, sensor->seed_matches);
+        }
+    }
+#endif
     if (has_flags) {
         data_int(data, "flags",         "",              "%02x",       flags);
     }
@@ -566,7 +659,13 @@ static char const *const output_fields[] = {
         "device_type",
         "battery_raw",
         "counter",
+#if OUTPUT_VIVINT_DECODE // rtl_433_ESP: upstream only has decode_status, always
         "decode_status",
+        "seed",
+        "seed_data_count",
+        "seed_data_required",
+        "seed_candidate_count",
+#endif
         "flags",
         "loop1",
         "tamper",
