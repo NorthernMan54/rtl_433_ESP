@@ -721,11 +721,16 @@ build_flags =
 Each entry uses the Vivint `TXID=hexseed` format. Separate multiple sensors
 with commas and keep the complete definition single-quoted in `platformio.ini`.
 When no matching configured seed is present, automatic discovery remains
-enabled.
+enabled. Discovered seeds are not stored and are searched again after a restart.
+
+These options are provided by `contrib/vivint.c`, which replaces the upstream
+decoder.
 
 Seed diagnostics are enabled by default. They report `seed`, `decode_status`,
 `seed_data_count`, `seed_data_required`, and `seed_candidate_count`. To omit
-these fields from decoded messages, add:
+these fields from decoded messages, add
+the flag below. The reported `seed` of a sensor is the value to use in
+`VIVINT_SEEDS`:
 
 ```ini
 build_flags =
