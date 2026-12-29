@@ -443,7 +443,7 @@ bool rtl_433_ESP::begin(byte inputPin, float receiveFrequency) {
     state = radio.setFrequencyDeviation(40); //
     RADIOLIB_STATE(state, "setFrequencyDeviation");
 
-    state = radio.setBitRate(17.24);
+    state = radio.setBitRate(SX127X_FSK_BITRATE);
     RADIOLIB_STATE(state, "setBitRate");
 
     state = radio.setRxBandwidth(

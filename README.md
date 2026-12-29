@@ -651,6 +651,12 @@ to `initReceiver()`. The decoder table, the decoder task stack and the pulse
 limits are sized from it once, so changing it afterwards needs a restart. The
 two modulations still cannot be received at the same time.
 
+For SX1276 and SX1278 receivers in FSK mode, `SX127X_FSK_BITRATE` sets the
+RadioLib bit rate in kbps (default 17.24). For a VEVOR YT60231 at 868.35 MHz,
+add `-DSX127X_FSK_BITRATE=11.494` to your PlatformIO `build_flags` to match
+the 87 microsecond bit period. This setting applies to all FSK signals on
+that receiver. It does not change the carrier frequency, OOK or CC1101 settings.
+
 The per-modulation limits are `MINIMUM_PULSE_LENGTH_OOK` (50),
 `MINIMUM_SIGNAL_LENGTH_OOK` (40000), `MINIMUM_PULSE_LENGTH_FSK` (30) and
 `MINIMUM_SIGNAL_LENGTH_FSK` (500). `MINIMUM_PULSE_LENGTH` and
