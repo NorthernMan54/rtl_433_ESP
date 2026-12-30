@@ -163,6 +163,11 @@
 #  define OOK_FIXED_THRESHOLD 15 // Default value after a bit of experimentation
 #endif
 
+// FSK bit rate in kbps, as expected by RadioLib.
+#ifndef SX127X_FSK_BITRATE
+#  define SX127X_FSK_BITRATE 17.24
+#endif
+
 #ifndef SX127X_RXBANDWIDTH
 #  define SX127X_RXBANDWIDTH 250
 #endif
