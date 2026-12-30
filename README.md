@@ -657,6 +657,22 @@ add `-DSX127X_FSK_BITRATE=11.494` to your PlatformIO `build_flags` to match
 the 87 microsecond bit period. This setting applies to all FSK signals on
 that receiver. It does not change the carrier frequency, OOK or CC1101 settings.
 
+`SX127X_FSK_BITRATE` only sets the default. To select the bit rate at runtime,
+set `rtl_433_ESP::fskBitRate` before calling `initReceiver()`. To change it on a
+running receiver, restart the receiver:
+
+```cpp
+rtl_433_ESP::end();
+rtl_433_ESP::fskBitRate = 11.494; // kbps
+if (rtl_433_ESP::begin(RF_MODULE_RECEIVER_GPIO, frequency)) {
+  rtl_433_ESP::enableReceiver();
+}
+```
+
+`begin()` returns `false` if the value is outside RadioLib's 0.5 to 300 kbps
+range. `rtl_433_ESP::getFskBitRate()` reads the active bit rate back from the
+transceiver, and the status message reports it as `fskBitRate` in FSK mode.
+
 The per-modulation limits are `MINIMUM_PULSE_LENGTH_OOK` (50),
 `MINIMUM_SIGNAL_LENGTH_OOK` (40000), `MINIMUM_PULSE_LENGTH_FSK` (30) and
 `MINIMUM_SIGNAL_LENGTH_FSK` (500). `MINIMUM_PULSE_LENGTH` and

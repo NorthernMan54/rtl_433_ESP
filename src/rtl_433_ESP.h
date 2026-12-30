@@ -163,7 +163,8 @@
 #  define OOK_FIXED_THRESHOLD 15 // Default value after a bit of experimentation
 #endif
 
-// FSK bit rate in kbps, as expected by RadioLib.
+// Default FSK bit rate in kbps, as expected by RadioLib. Can also be selected
+// at runtime by setting rtl_433_ESP::fskBitRate before initReceiver().
 #ifndef SX127X_FSK_BITRATE
 #  define SX127X_FSK_BITRATE 17.24
 #endif
@@ -586,6 +587,25 @@ public:
    * once, so a later change needs a restart to take effect.
    */
   static bool ookModulation;
+
+#if defined(RF_SX1276) || defined(RF_SX1278)
+  /**
+   * @brief SX127x FSK bit rate in kbps
+   *
+   * Defaults to the SX127X_FSK_BITRATE build flag. Applied each time the
+   * receiver is initialised in FSK mode, so set it before initReceiver() /
+   * begin(), or call end() first to change it on a running receiver. begin()
+   * returns false if RadioLib rejects the value ( valid range 0.5 to 300 ).
+   */
+  static float fskBitRate;
+
+  /**
+   * @brief Read the FSK bit rate in kbps back from the transceiver registers
+   *
+   * Returns 0 if the receiver is not initialised or is in OOK mode.
+   */
+  static float getFskBitRate();
+#endif
 
   /*----------------------------- Future features -----------------------------*/
 

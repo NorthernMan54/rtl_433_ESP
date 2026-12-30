@@ -61,6 +61,7 @@ CC1101 radio2 = RADIO_LIB_MODULE2;
 
 #if defined(RF_SX1276) || defined(RF_SX1278)
 uint8_t rtl_433_ESP::OokFixedThreshold = OOK_FIXED_THRESHOLD;
+float rtl_433_ESP::fskBitRate = SX127X_FSK_BITRATE;
 #endif
 
 Module* _mod = radio.getMod();
@@ -443,7 +444,7 @@ bool rtl_433_ESP::begin(byte inputPin, float receiveFrequency) {
     state = radio.setFrequencyDeviation(40); //
     RADIOLIB_STATE(state, "setFrequencyDeviation");
 
-    state = radio.setBitRate(SX127X_FSK_BITRATE);
+    state = radio.setBitRate(fskBitRate);
     RADIOLIB_STATE(state, "setBitRate");
 
     state = radio.setRxBandwidth(
@@ -1018,6 +1019,23 @@ void rtl_433_ESP::end() {
 }
 
 bool rtl_433_ESP::isInitialized() { return initialized; }
+
+#if defined(RF_SX1276) || defined(RF_SX1278)
+float rtl_433_ESP::getFskBitRate() {
+  if (!initialized || ookModulation) {
+    return 0;
+  }
+  spiTake(portMAX_DELAY);
+  const uint8_t msb = _mod->SPIreadRegister(RADIOLIB_SX127X_REG_BITRATE_MSB);
+  const uint8_t lsb = _mod->SPIreadRegister(RADIOLIB_SX127X_REG_BITRATE_LSB);
+  const uint8_t frac =
+      _mod->SPIreadRegister(RADIOLIB_SX1278_REG_BIT_RATE_FRAC) & 0x0F;
+  spiGive();
+  // Bit rate = crystal frequency / ( BitRate(15,0) + BitRateFrac / 16 )
+  const float divider = ((msb << 8) | lsb) + frac / 16.0f;
+  return divider > 0 ? RADIOLIB_SX127X_CRYSTAL_FREQ * 1000.0f / divider : 0;
+}
+#endif
 
 rtl_433_ESPError rtl_433_ESP::lastError() { return initializationError; }
 
@@ -1733,6 +1751,16 @@ void rtl_433_ESP::getStatus() {
                 "_enabledReceiver", "", DATA_INT, _enabledReceiver,
                 "receiveMode",    "", DATA_INT, receiveMode,
                 NULL);
+
+#if defined(RF_SX1276) || defined(RF_SX1278)
+  if (!ookModulation) {
+    // rounded to 1 bps so 17.24f doesn't serialise as 17.2399998
+    data_append(data,
+                "fskBitRate", "", DATA_DOUBLE,
+                (double)((long)(getFskBitRate() * 1000.0f + 0.5f)) / 1000.0,
+                NULL);
+  }
+#endif
 
 #ifdef RF_DUAL_CC1101
   data_append(data,
